@@ -221,7 +221,6 @@ hr { border-color: #243145; }
 }
 .mv-logo { font-weight:800; letter-spacing:.11em; color:#F4F7FB; font-size:1.15rem; }
 .mv-logo i { color:#4E92FF; font-style:normal; }
-.mv-sub { color:#93A7C0; font-size:.81rem; margin-top:2px; }
 .mv-match { color:#BCCCE0; font-size:.88rem; }
 .mv-card { background:#12161F; border:1px solid #22304A; border-radius:16px;
   padding:20px 22px; margin-bottom:16px; }
@@ -270,8 +269,7 @@ if st.session_state.pagina == "video":
 
 _match_header = st.session_state.datos_partido
 st.markdown(
-    '<div class="mv-head"><div><div class="mv-logo">MATCH <i>VIEW</i></div>'
-    '<div class="mv-sub">Herramienta manual · Regional Preferente</div></div>'
+    '<div class="mv-head"><div><div class="mv-logo">MATCH <i>VIEW</i></div></div>'
     '<div class="mv-match">'
     + escape_html(str(_match_header["eq_local"])) + ' &nbsp; vs &nbsp; '
     + escape_html(str(_match_header["eq_visitante"])) + '</div></div>',
