@@ -10,13 +10,13 @@ Contenido:
   ofrece como «Descargar datos del partido», sin lenguaje técnico.
 - Guardado interno del partido para reabrirlo desde la propia app
   (no es una descarga visible para el entrenador).
-- Analítica visual de Resultados, lista de clips por minuto e informe
-  PDF presentable (reportlab).
+- Analítica visual de Resultados e informe PDF presentable
+  (reportlab).
 - Guardado local en ``partidos/YYYY-MM-DD_Local_vs_Visitante_Jnn.json``.
 
-Posesión: NO se calcula aquí. Si el usuario introduce una posesión
-estimada, se guarda con la etiqueta "estimada por el usuario, no
-medida" y se muestra así en Resultados y en el PDF.
+Compatibilidad: los partidos guardados por versiones anteriores pueden
+traer una posesión estimada en su JSON. Se conserva al cargar y al
+volver a guardar, pero ya no se muestra en Resultados ni en el PDF.
 
 Solo stdlib salvo el PDF (reportlab).
 """
@@ -304,8 +304,7 @@ def _resumen_para_export(datos_partido: dict, eventos: list[dict]) -> dict:
 
 
 # --- Analítica visual de Resultados -------------------------------------
-# Todo sale de marcadores manuales. Nada se estima salvo la posesión que
-# introduce el usuario, siempre etiquetada como estimada y no medida.
+# Todo sale de marcadores manuales.
 
 ETIQUETAS_TIPO = {
     "gol": "Goles", "tiro_puerta": "Tiros a puerta",
@@ -326,91 +325,8 @@ _ETIQUETA_ACCION = {
 }
 
 
-def _segundos_evento(ev: dict) -> int:
-    valor = _limpiar(ev.get("Minuto_s"))
-    if isinstance(valor, (int, float)):
-        return max(0, int(valor))
-    texto = _texto(ev.get("Minuto"))
-    match = re.match(r"^(\d{1,3}):([0-5]\d)$", texto)
-    if match:
-        return int(match.group(1)) * 60 + int(match.group(2))
-    return 0
 
-
-def _mmss(segundos) -> str:
-    segundos = max(0, int(segundos or 0))
-    return f"{segundos // 60:02d}:{segundos % 60:02d}"
-
-
-def lista_clips(eventos: list[dict]) -> list[dict]:
-    """Clips para revisar en la cabina, ordenados por minuto.
-
-    No son archivos de vídeo: el vídeo nunca sale del ordenador del
-    usuario, así que la lista solo dice qué minuto abrir en Partido.
-    """
-    clips = []
-    for ev in sorted((dict(e) for e in eventos), key=_segundos_evento):
-        ev = _limpiar_dict(ev)
-        tipo = MAPA_EVENTO_TIPO.get(
-            (_texto(ev.get("Evento")).strip(),
-             _texto(ev.get("Detalle")).strip()))
-        accion = _ETIQUETA_ACCION.get(tipo) or " ".join(
-            x for x in (_texto(ev.get("Evento")).strip(),
-                        _texto(ev.get("Detalle")).strip()) if x) or "Acción"
-        if tipo == "pase" and _texto(ev.get("Detalle")).strip() == "Fallido":
-            accion = "Pase fallido"
-        segundos = _segundos_evento(ev)
-        tiempo_video = _limpiar(ev.get("Tiempo_video_s"))
-        clips.append({
-            "minuto_s": segundos,
-            "minuto": _mmss(segundos),
-            "minuto_texto": f"{segundos // 60}'",
-            "equipo": _texto(ev.get("Equipo")),
-            "accion": accion,
-            "jugador": _texto(ev.get("Jugador")),
-            "receptor": _texto(ev.get("Receptor")),
-            "zona": _texto(ev.get("Zona")),
-            "nota": _texto(ev.get("Nota")),
-            "tiempo_video": (_mmss(tiempo_video)
-                             if isinstance(tiempo_video, (int, float))
-                             else ""),
-        })
-    return clips
-
-
-def clips_a_texto(eventos: list[dict], datos_partido: dict) -> str:
-    """Lista de clips en texto plano, legible sin conocimientos técnicos."""
-    local = datos_partido.get("eq_local", "?")
-    visitante = datos_partido.get("eq_visitante", "?")
-    lineas = [
-        f"Lista de clips — {local} vs {visitante}",
-        f"{datos_partido.get('competicion', '')} · "
-        f"{datos_partido.get('descripcion', '')} · "
-        f"{_fecha_iso(datos_partido.get('fecha', ''))}",
-        "",
-        "Abre el vídeo en la pantalla Partido y salta a cada minuto.",
-        "",
-    ]
-    for clip in lista_clips(eventos):
-        partes = [clip["minuto"], clip["accion"], clip["equipo"]]
-        if clip["jugador"]:
-            partes.append(clip["jugador"])
-        if clip["receptor"]:
-            partes.append(f"→ {clip['receptor']}")
-        if clip["zona"]:
-            partes.append(clip["zona"])
-        if clip["tiempo_video"]:
-            partes.append(f"vídeo {clip['tiempo_video']}")
-        if clip["nota"]:
-            partes.append(clip["nota"])
-        lineas.append(" · ".join(partes))
-    if len(lineas) == 6:
-        lineas.append("Sin clips: todavía no hay marcadores.")
-    return "\n".join(lineas) + "\n"
-
-
-def analitica_partido(eventos: list[dict], datos_partido: dict,
-                      posesion_estimada: dict | None = None) -> dict:
+def analitica_partido(eventos: list[dict], datos_partido: dict) -> dict:
     """Agregaciones puras para la pantalla Resultados y el informe PDF."""
     equipos = [datos_partido.get("eq_local", "?"),
                datos_partido.get("eq_visitante", "?")]
@@ -445,11 +361,6 @@ def analitica_partido(eventos: list[dict], datos_partido: dict,
         ("parada", "Paradas", por_equipo[local]["parada"],
          por_equipo[visitante]["parada"], ""),
     ]
-    if posesion_estimada:
-        comparativa.append((
-            "posesion", "Posesión estimada, no medida",
-            int(posesion_estimada.get(local) or 0),
-            int(posesion_estimada.get(visitante) or 0), "%"))
     comparativa = [
         {"clave": clave, "etiqueta": etiqueta, "local": v_local,
          "visitante": v_visitante, "sufijo": sufijo}
@@ -574,18 +485,15 @@ def analitica_partido(eventos: list[dict], datos_partido: dict,
         "balon_parado": balon_parado,
         "disciplina": disciplina,
         "destacados": destacados,
-        "clips": lista_clips(eventos),
     }
 
 
-def exportar_pdf_bytes(datos_partido: dict, eventos: list[dict],
-                       posesion_estimada: dict | None = None) -> bytes:
+def exportar_pdf_bytes(datos_partido: dict, eventos: list[dict]) -> bytes:
     """Informe PDF presentable (1-2 páginas en un partido normal).
 
     Marcador, comparativa con barras enfrentadas, momento por tramos,
-    eficiencia, balón parado, jugadores destacados y lista de clips.
-    Todo desde marcadores manuales; la posesión solo aparece si el
-    usuario la introdujo, etiquetada como estimada y no medida.
+    eficiencia, balón parado, disciplina y jugadores destacados.
+    Todo desde marcadores manuales.
     Requiere reportlab. Lanza RuntimeError si no está instalado.
     """
     try:
@@ -601,7 +509,7 @@ def exportar_pdf_bytes(datos_partido: dict, eventos: list[dict],
             "El informe PDF no está disponible en este equipo.") from err
     from html import escape as _esc
 
-    datos = analitica_partido(eventos, datos_partido, posesion_estimada)
+    datos = analitica_partido(eventos, datos_partido)
     local, visitante = datos["equipos"]
     azul = colors.HexColor("#1D6FE0")
     gris = colors.HexColor("#64748B")
@@ -793,40 +701,5 @@ def exportar_pdf_bytes(datos_partido: dict, eventos: list[dict],
     ]))
     piezas.append(tabla)
 
-    # Lista de clips para revisar en la cabina (no son archivos de vídeo).
-    piezas.append(Paragraph("Lista de clips por minuto", seccion))
-    piezas.append(Paragraph(
-        "Abre el vídeo en la pantalla Partido y salta a cada minuto. "
-        "El vídeo no sale de tu ordenador.", pequeno))
-    filas = [["Minuto", "Acción", "Equipo", "Jugador", "Zona", "Nota"]]
-    for clip in datos["clips"]:
-        jugador = clip["jugador"]
-        if clip["receptor"]:
-            jugador = f"{jugador} → {clip['receptor']}".strip(" →")
-        filas.append([clip["minuto"], clip["accion"], clip["equipo"],
-                      jugador, clip["zona"].split(" ")[0], clip["nota"]])
-    if len(filas) == 1:
-        filas.append(["—", "Sin marcadores", "", "", "", ""])
-    cabecera_clips = ParagraphStyle(
-        "mv-clips-head", parent=pequeno, fontName="Helvetica-Bold",
-        textColor=colors.white)
-    tabla = Table(
-        [[Paragraph(_esc(str(c)),
-                    cabecera_clips if i == 0 else pequeno) for c in fila]
-         for i, fila in enumerate(filas)],
-        colWidths=[ancho * 0.10, ancho * 0.17, ancho * 0.23,
-                   ancho * 0.32, ancho * 0.08, ancho * 0.10],
-        repeatRows=1)
-    tabla.setStyle(TableStyle([
-        ("BACKGROUND", (0, 0), (-1, 0), oscuro),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#CBD5E1")),
-        ("ROWBACKGROUNDS", (0, 1), (-1, -1),
-         [colors.white, colors.HexColor("#F1F5F9")]),
-        ("LEFTPADDING", (0, 0), (-1, -1), 4),
-        ("TOPPADDING", (0, 0), (-1, -1), 1.8),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 1.8),
-    ]))
-    piezas.append(tabla)
     doc.build(piezas)
     return buffer.getvalue()

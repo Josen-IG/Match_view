@@ -98,11 +98,12 @@ Todos los marcadores se pueden editar y borrar después.
 
 ### Posesión
 
-**La posesión no se calcula.** Los marcadores son hechos puntuales,
-no posesión continua, y calcularla por el tiempo entre marcadores
-sería inventar datos. Si el usuario quiere, puede introducir una
-posesión estimada, que queda siempre etiquetada así: estimada por
-el usuario, no medida.
+**La posesión no se calcula ni se muestra.** Los marcadores son
+hechos puntuales, no posesión continua, y calcularla por el tiempo
+entre marcadores sería inventar datos. Los partidos guardados por
+versiones anteriores que traigan una posesión estimada en su JSON se
+cargan sin romperse y ese dato se conserva al volver a guardarlos,
+pero ya no aparece en Resultados ni en el informe.
 
 ## Guardado de partidos
 
@@ -116,29 +117,22 @@ mismo nombre no se sobrescribe.
 
 La pantalla **Resultados** abre con el marcador y los minutos de los
 goles, y sigue con comparativa visual de ambos equipos (tiros, tiros a
-puerta, córners, centros, faltas, pérdidas, recuperaciones, paradas y
-posesión estimada si el usuario la introdujo, siempre etiquetada como
-estimada y no medida), momento del partido por tramos de 15 minutos,
+puerta, córners, centros, faltas, pérdidas, recuperaciones y
+paradas), momento del partido por tramos de 15 minutos,
 eficiencia (conversión gol/tiro y porcentaje de tiros a puerta),
 balón parado, disciplina, mapa de tiros, actividad por zonas,
 jugadores destacados y red de pases si hay pases registrados. Todo
 sale solo de marcadores manuales; del balón parado no se afirma el
 origen de ningún tiro o gol.
 
-Debajo va la **lista de clips por minuto** para revisar cada acción en
-la cabina de Partido. No son archivos de vídeo: el vídeo nunca sale
-del ordenador del usuario, así que la lista solo dice qué minuto
-abrir.
 
 Descargas, pensadas para entrenadores sin conocimiento técnico:
 
 - **Descargar informe PDF**: informe presentable con marcador,
-  comparativa, momento, eficiencia, balón parado, disciplina,
-  jugadores destacados y lista de clips.
+  comparativa, momento, eficiencia, balón parado, disciplina y
+  jugadores destacados.
 - **Descargar datos del partido**: los marcadores en una tabla
   sencilla (CSV con las columnas históricas de la app).
-- **Descargar lista de clips**: texto plano con minuto, acción,
-  equipo, jugador, zona y nota.
 
 La tabla editable de marcadores queda plegada al final, solo para
 corregir; al editar una celda, el informe se actualiza. Guardar y
@@ -148,18 +142,18 @@ abrir partidos sigue funcionando desde Resultados.
 
 | Archivo | Qué es |
 | --- | --- |
-| `match.py` | Aplicación Streamlit manual (1.455 líneas) |
+| `match.py` | Aplicación Streamlit manual (1.409 líneas) |
 | `partido_html/index.html` | Cabina Partido en HTML: vídeo local sin subida (>5 GB), botonera agrupada, registro y línea de tiempo |
 | `manual_events.py` | Marcadores: 14 tipos, validación, zonas Z1–Z9 |
-| `manual_reports.py` | Analítica de Resultados, informe PDF, datos del partido, lista de clips y guardado en `partidos/` |
+| `manual_reports.py` | Analítica de Resultados, informe PDF, datos del partido y guardado en `partidos/` |
 | `tests/test_manual_events.py` | 15 tests |
-| `tests/test_manual_reports.py` | 21 tests |
+| `tests/test_manual_reports.py` | 19 tests |
 | `tests/test_partido_componente.py` | 15 tests de los eventos del componente HTML |
 | `Plantillas preferente.xlsx` | Plantillas de los 16 equipos de Preferente |
 | `partidos/` | Partidos guardados, un JSON por partido |
 
 Verificación de la cabina Partido y del rediseño de Resultados
-(2026-12-11, solo en local): `compileall` sin errores, **51 tests,
+(2026-12-11, solo en local): `compileall` sin errores, **49 tests,
 todos OK (1 saltado)**, sintaxis JS comprobada con Node, AppTest con
 Streamlit 1.68.0 sin excepciones en las 3 pantallas y capturas de
 escritorio con datos de demostración. No se probó todavía con un

@@ -357,8 +357,10 @@ def _cargar_partido_guardado_ui():
     """Selector + botón para cargar un partido guardado en local.
 
     Se usa tanto con el partido vacío (pantalla final sin eventos) como
-    con eventos. Al cargar, sustituye datos_partido, eventos y posesión
-    estimada de la sesión y hace rerun a la pantalla final."""
+    con eventos. Al cargar, sustituye datos_partido y eventos de la
+    sesión y hace rerun a la pantalla final. La posesión estimada de
+    partidos antiguos se conserva en sesión sin mostrarse, para no
+    perderla si el partido se vuelve a guardar."""
     guardados = manual_reports.listar_partidos_guardados(Path("partidos"))
     opciones = ["— Elegir partido guardado —"] + [
         f"{g['fecha']} · {g['local']} vs {g['visitante']} · {g['jornada']} ({g['n_eventos']} marcadores)"
@@ -1082,7 +1084,6 @@ elif st.session_state.pagina == "final":
         _cont_detalle = st.container()
         _cont_mapas = st.container()
         _cont_jugadores = st.container()
-        _cont_clips = st.container()
         _cont_descargas = st.container()
         _cont_ajustes = st.container()
         _cont_editor = st.expander(
@@ -1106,8 +1107,7 @@ elif st.session_state.pagina == "final":
                 key="editor_marcadores_final",
                 column_config=_columnas_ocultas)
         _eventos = df_editado.to_dict("records")
-        _analitica = manual_reports.analitica_partido(
-            _eventos, dp, st.session_state.get("posesion_estimada"))
+        _analitica = manual_reports.analitica_partido(_eventos, dp)
         _marcador = _analitica["marcador"]
 
         def _goles_html(eq):
@@ -1138,7 +1138,7 @@ elif st.session_state.pagina == "final":
             if _analitica["n_sin_tipo"]:
                 st.caption(
                     f"{_analitica['n_sin_tipo']} marcador(es) de versiones "
-                    "anteriores se conservan en la lista de clips, pero no "
+                    "anteriores se conservan en la tabla editable, pero no "
                     "entran en las gráficas.")
 
         with _cont_principal:
@@ -1358,39 +1358,16 @@ elif st.session_state.pagina == "final":
                         st.caption(_nota)
                         plt.close(_fig)
 
-        with _cont_clips:
-            st.markdown(
-                '<h3 class="mv-section-title">Lista de clips por minuto</h3>'
-                '<p class="mv-note">Para revisar en la cabina: abre el vídeo '
-                'en Partido y salta a cada minuto. El vídeo no sale de tu '
-                'ordenador.</p>',
-                unsafe_allow_html=True)
-            _clips_df = pd.DataFrame([{
-                "Minuto": c["minuto"],
-                "Acción": c["accion"],
-                "Equipo": c["equipo"],
-                "Jugador": (c["jugador"] + (f" → {c['receptor']}"
-                                            if c["receptor"] else "")),
-                "Zona": c["zona"],
-                "Nota": c["nota"],
-            } for c in _analitica["clips"]])
-            st.dataframe(_clips_df, use_container_width=True,
-                         hide_index=True,
-                         height=min(420, 44 + 35 * len(_clips_df)))
-
         with _cont_descargas:
             st.markdown('<h3 class="mv-section-title">Descargas</h3>',
                         unsafe_allow_html=True)
-            col_pdf, col_datos, col_clips = st.columns(3)
+            col_pdf, col_datos = st.columns(2)
             _nombre_base = f"{_eq_local}_vs_{_eq_visitante}_{dp.get('fecha', '')}"
             with col_pdf:
                 try:
                     st.download_button(
                         "📄 Descargar informe PDF",
-                        data=manual_reports.exportar_pdf_bytes(
-                            dp, _eventos,
-                            posesion_estimada=st.session_state.get(
-                                "posesion_estimada")),
+                        data=manual_reports.exportar_pdf_bytes(dp, _eventos),
                         file_name=f"Informe_{_nombre_base}.pdf",
                         mime="application/pdf", type="primary",
                         use_container_width=True)
@@ -1403,37 +1380,15 @@ elif st.session_state.pagina == "final":
                         _eventos, dp).encode("utf-8"),
                     file_name=f"Datos_del_partido_{_nombre_base}.csv",
                     mime="text/csv", use_container_width=True)
-            with col_clips:
-                st.download_button(
-                    "🎬 Descargar lista de clips",
-                    data=manual_reports.clips_a_texto(
-                        _eventos, dp).encode("utf-8"),
-                    file_name=f"Lista_de_clips_{_nombre_base}.txt",
-                    mime="text/plain", use_container_width=True)
 
         with _cont_ajustes:
             st.markdown(
-                '<h3 class="mv-section-title">Posesión estimada y partidos '
-                'guardados</h3><p class="mv-note">La posesión no se '
-                'calcula desde marcadores sueltos. Si la estimas tú, se '
-                'muestra siempre como estimada, no medida.</p>',
+                '<h3 class="mv-section-title">Partidos guardados</h3>'
+                '<p class="mv-note">Guarda este partido para reabrirlo '
+                'cuando quieras, o abre uno guardado antes.</p>',
                 unsafe_allow_html=True)
-            col_pos, col_guardar, col_abrir = st.columns(3)
-            with col_pos:
-                _pos_actual = st.session_state.get("posesion_estimada") or {}
-                _pos_local = st.slider(
-                    f"Posesión estimada de {_eq_local} (%)",
-                    min_value=0, max_value=100,
-                    value=int(_pos_actual.get(_eq_local, 50)),
-                    key="posesion_estimada_input")
-                if st.button("Guardar posesión estimada",
-                             use_container_width=True):
-                    st.session_state["posesion_estimada"] = {
-                        _eq_local: int(_pos_local),
-                        _eq_visitante: 100 - int(_pos_local)}
-                    st.rerun()
+            col_guardar, col_abrir = st.columns(2)
             with col_guardar:
-                st.write("")
                 if st.button("💾 Guardar este partido", type="primary",
                              use_container_width=True):
                     try:

@@ -244,15 +244,14 @@ class TestGuardadoLocal(unittest.TestCase):
 class TestAnaliticaResultados(unittest.TestCase):
     def test_comparativa_momento_y_eficiencia(self):
         datos = manual_reports.analitica_partido(
-            eventos_todos_los_tipos(), datos_partido(),
-            posesion_estimada={LOCAL: 55, VISITANTE: 45})
+            eventos_todos_los_tipos(), datos_partido())
         self.assertEqual(datos["marcador"], {LOCAL: 1, VISITANTE: 0})
         comparativa = {f["clave"]: f for f in datos["comparativa"]}
         # Tiros = gol + a puerta + fuera; a puerta incluye el gol.
         self.assertEqual(comparativa["tiros"]["local"], 2)
         self.assertEqual(comparativa["tiros_puerta"]["local"], 2)
-        self.assertEqual(comparativa["posesion"]["etiqueta"],
-                         "Posesión estimada, no medida")
+        self.assertNotIn("posesion", comparativa)
+        self.assertNotIn("clips", datos)
         self.assertEqual(len(datos["momento"]), 6)
         self.assertEqual(sum(f["local"] + f["visitante"]
                              for f in datos["momento"]), 13)  # sin sustitución
@@ -260,12 +259,6 @@ class TestAnaliticaResultados(unittest.TestCase):
         self.assertEqual(datos["eficiencia"][LOCAL]["pct_a_puerta"], 100)
         self.assertEqual(datos["balon_parado"][LOCAL]["corners"], 1)
         self.assertEqual(datos["disciplina"][VISITANTE]["amarillas"], 1)
-
-    def test_sin_posesion_no_aparece_en_comparativa(self):
-        datos = manual_reports.analitica_partido(
-            eventos_todos_los_tipos(), datos_partido())
-        self.assertNotIn("posesion",
-                         {f["clave"] for f in datos["comparativa"]})
 
     def test_destacados_y_goles(self):
         datos = manual_reports.analitica_partido(
@@ -276,16 +269,6 @@ class TestAnaliticaResultados(unittest.TestCase):
             datos["destacados"][LOCAL][0]["acciones"],
             datos["destacados"][LOCAL][-1]["acciones"])
 
-    def test_lista_clips_ordenada_y_texto_simple(self):
-        eventos = list(reversed(eventos_todos_los_tipos()))
-        clips = manual_reports.lista_clips(eventos)
-        self.assertEqual([c["minuto"] for c in clips],
-                         sorted(c["minuto"] for c in clips))
-        self.assertEqual(clips[0]["accion"], "Gol")
-        texto = manual_reports.clips_a_texto(eventos, datos_partido())
-        self.assertIn("Lista de clips", texto)
-        self.assertIn("10:00 · Gol", texto)
-        self.assertNotIn("None", texto)
 
 
 class TestInformePdf(unittest.TestCase):
@@ -294,8 +277,7 @@ class TestInformePdf(unittest.TestCase):
         is not None, "reportlab no instalado en este equipo")
     def test_pdf_se_genera_con_analitica(self):
         datos = manual_reports.exportar_pdf_bytes(
-            datos_partido(), eventos_todos_los_tipos(),
-            posesion_estimada={LOCAL: 55, VISITANTE: 45})
+            datos_partido(), eventos_todos_los_tipos())
         self.assertTrue(datos[:4] == b"%PDF")
         self.assertGreater(len(datos), 3000)
 
