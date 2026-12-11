@@ -112,40 +112,59 @@ reabrir desde la pantalla de resultados, también con 0 eventos.
 Guardar el mismo partido actualiza su archivo; otro partido con el
 mismo nombre no se sobrescribe.
 
-## Dashboard y exportación
+## Resultados e informe
 
-El dashboard postpartido usa solo los datos manuales: marcador,
-conteos por tipo y equipo, conteos por zona, mapa de tiros, mapa de
-zonas y red de pases (solo si hay pases marcados).
+La pantalla **Resultados** abre con el marcador y los minutos de los
+goles, y sigue con comparativa visual de ambos equipos (tiros, tiros a
+puerta, córners, centros, faltas, pérdidas, recuperaciones, paradas y
+posesión estimada si el usuario la introdujo, siempre etiquetada como
+estimada y no medida), momento del partido por tramos de 15 minutos,
+eficiencia (conversión gol/tiro y porcentaje de tiros a puerta),
+balón parado, disciplina, mapa de tiros, actividad por zonas,
+jugadores destacados y red de pases si hay pases registrados. Todo
+sale solo de marcadores manuales; del balón parado no se afirma el
+origen de ningún tiro o gol.
 
-Exportación desde `manual_reports.py`:
+Debajo va la **lista de clips por minuto** para revisar cada acción en
+la cabina de Partido. No son archivos de vídeo: el vídeo nunca sale
+del ordenador del usuario, así que la lista solo dice qué minuto
+abrir.
 
-- **CSV** con las mismas columnas históricas, para no romper Power BI.
-- **JSON** del partido completo.
-- **Excel** (Eventos / Resumen / Alineaciones).
-- **PDF** (marcador, conteos y timeline).
+Descargas, pensadas para entrenadores sin conocimiento técnico:
+
+- **Descargar informe PDF**: informe presentable con marcador,
+  comparativa, momento, eficiencia, balón parado, disciplina,
+  jugadores destacados y lista de clips.
+- **Descargar datos del partido**: los marcadores en una tabla
+  sencilla (CSV con las columnas históricas de la app).
+- **Descargar lista de clips**: texto plano con minuto, acción,
+  equipo, jugador, zona y nota.
+
+La tabla editable de marcadores queda plegada al final, solo para
+corregir; al editar una celda, el informe se actualiza. Guardar y
+abrir partidos sigue funcionando desde Resultados.
 
 ## Archivos
 
 | Archivo | Qué es |
 | --- | --- |
-| `match.py` | Aplicación Streamlit manual (1.200 líneas) |
+| `match.py` | Aplicación Streamlit manual (1.455 líneas) |
 | `partido_html/index.html` | Cabina Partido en HTML: vídeo local sin subida (>5 GB), botonera agrupada, registro y línea de tiempo |
 | `manual_events.py` | Marcadores: 14 tipos, validación, zonas Z1–Z9 |
-| `manual_reports.py` | Exportación CSV/JSON/Excel/PDF y guardado en `partidos/` |
+| `manual_reports.py` | Analítica de Resultados, informe PDF, datos del partido, lista de clips y guardado en `partidos/` |
 | `tests/test_manual_events.py` | 15 tests |
-| `tests/test_manual_reports.py` | 19 tests |
+| `tests/test_manual_reports.py` | 21 tests |
 | `tests/test_partido_componente.py` | 15 tests de los eventos del componente HTML |
 | `Plantillas preferente.xlsx` | Plantillas de los 16 equipos de Preferente |
 | `partidos/` | Partidos guardados, un JSON por partido |
 
-Verificación de la cabina Partido (2026-12-11, solo en local):
-`compileall` sin errores, **49 tests, todos OK (2 saltados)**,
-sintaxis JS comprobada con Node, AppTest con Streamlit 1.68.0 sin
-excepciones en las 3 pantallas y capturas de escritorio y móvil con
-datos de demostración. No se probó todavía con un vídeo real de más
-de 5 GB en el navegador: eso queda para probarlo en local con un
-partido grande de verdad.
+Verificación de la cabina Partido y del rediseño de Resultados
+(2026-12-11, solo en local): `compileall` sin errores, **51 tests,
+todos OK (1 saltado)**, sintaxis JS comprobada con Node, AppTest con
+Streamlit 1.68.0 sin excepciones en las 3 pantallas y capturas de
+escritorio con datos de demostración. No se probó todavía con un
+vídeo real de más de 5 GB en el navegador: eso queda para probarlo
+en local con un partido grande de verdad.
 
 ## Limpieza YOLO, hecha
 

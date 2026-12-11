@@ -1,8 +1,7 @@
-"""Tests de manual_reports.py: exportación y guardado local (paso 5 y 7).
+"""Tests de manual_reports.py: analítica, informe y guardado local.
 
 Solo stdlib + manual_events/manual_reports: no importan match.py ni
-Streamlit. Los tests de PDF/Excel se saltan si reportlab/XlsxWriter
-no están instalados en este equipo.
+Streamlit. El test de PDF se salta si reportlab no está instalado.
 """
 import csv
 import io
@@ -72,13 +71,13 @@ def eventos_todos_los_tipos():
     return eventos
 
 
-class TestCsvPowerBI(unittest.TestCase):
+class TestDatosPartido(unittest.TestCase):
     def test_csv_tiene_exactamente_las_columnas_historicas(self):
         texto = manual_reports.eventos_a_csv_text(eventos_todos_los_tipos(),
                                                   datos_partido())
         filas = list(csv.DictReader(io.StringIO(texto)))
         self.assertEqual(list(filas[0].keys()),
-                         manual_reports.COLUMNAS_CSV_POWERBI)
+                         manual_reports.COLUMNAS_DATOS_PARTIDO)
         self.assertEqual(len(filas), 14)
 
     def test_csv_sin_eventos_solo_cabecera(self):
@@ -242,34 +241,63 @@ class TestGuardadoLocal(unittest.TestCase):
                 manual_reports.cargar_partido(ruta)
 
 
-class TestExportOpcional(unittest.TestCase):
-    @unittest.skipUnless(
-        __import__("importlib").util.find_spec("xlsxwriter") is not None,
-        "XlsxWriter no instalado en este equipo")
-    def test_excel_se_genera_con_3_hojas(self):
-        from zipfile import ZipFile
-        datos = manual_reports.exportar_excel_bytes(
-            datos_partido(), eventos_todos_los_tipos(),
+class TestAnaliticaResultados(unittest.TestCase):
+    def test_comparativa_momento_y_eficiencia(self):
+        datos = manual_reports.analitica_partido(
+            eventos_todos_los_tipos(), datos_partido(),
             posesion_estimada={LOCAL: 55, VISITANTE: 45})
-        self.assertTrue(datos[:2] == b"PK")
-        nombres = ZipFile(io.BytesIO(datos)).namelist()
-        self.assertTrue(any("sheet" in n for n in nombres))
+        self.assertEqual(datos["marcador"], {LOCAL: 1, VISITANTE: 0})
+        comparativa = {f["clave"]: f for f in datos["comparativa"]}
+        # Tiros = gol + a puerta + fuera; a puerta incluye el gol.
+        self.assertEqual(comparativa["tiros"]["local"], 2)
+        self.assertEqual(comparativa["tiros_puerta"]["local"], 2)
+        self.assertEqual(comparativa["posesion"]["etiqueta"],
+                         "Posesión estimada, no medida")
+        self.assertEqual(len(datos["momento"]), 6)
+        self.assertEqual(sum(f["local"] + f["visitante"]
+                             for f in datos["momento"]), 13)  # sin sustitución
+        self.assertEqual(datos["eficiencia"][LOCAL]["conversion"], 50)
+        self.assertEqual(datos["eficiencia"][LOCAL]["pct_a_puerta"], 100)
+        self.assertEqual(datos["balon_parado"][LOCAL]["corners"], 1)
+        self.assertEqual(datos["disciplina"][VISITANTE]["amarillas"], 1)
 
+    def test_sin_posesion_no_aparece_en_comparativa(self):
+        datos = manual_reports.analitica_partido(
+            eventos_todos_los_tipos(), datos_partido())
+        self.assertNotIn("posesion",
+                         {f["clave"] for f in datos["comparativa"]})
+
+    def test_destacados_y_goles(self):
+        datos = manual_reports.analitica_partido(
+            eventos_todos_los_tipos(), datos_partido())
+        self.assertEqual(datos["goles"][LOCAL][0]["minuto"], "10'")
+        self.assertTrue(datos["destacados"][LOCAL])
+        self.assertGreaterEqual(
+            datos["destacados"][LOCAL][0]["acciones"],
+            datos["destacados"][LOCAL][-1]["acciones"])
+
+    def test_lista_clips_ordenada_y_texto_simple(self):
+        eventos = list(reversed(eventos_todos_los_tipos()))
+        clips = manual_reports.lista_clips(eventos)
+        self.assertEqual([c["minuto"] for c in clips],
+                         sorted(c["minuto"] for c in clips))
+        self.assertEqual(clips[0]["accion"], "Gol")
+        texto = manual_reports.clips_a_texto(eventos, datos_partido())
+        self.assertIn("Lista de clips", texto)
+        self.assertIn("10:00 · Gol", texto)
+        self.assertNotIn("None", texto)
+
+
+class TestInformePdf(unittest.TestCase):
     @unittest.skipUnless(
-        __import__("importlib").util.find_spec("reportlab") is not None,
-        "reportlab no instalado en este equipo")
-    def test_pdf_se_genera(self):
+        __import__("importlib.util", fromlist=["util"]).find_spec("reportlab")
+        is not None, "reportlab no instalado en este equipo")
+    def test_pdf_se_genera_con_analitica(self):
         datos = manual_reports.exportar_pdf_bytes(
             datos_partido(), eventos_todos_los_tipos(),
             posesion_estimada={LOCAL: 55, VISITANTE: 45})
         self.assertTrue(datos[:4] == b"%PDF")
-
-    def test_excel_sin_libreria_avisa_sin_romper(self):
-        import importlib.util
-        if importlib.util.find_spec("xlsxwriter") is not None:
-            self.skipTest("XlsxWriter sí instalado; el aviso no aplica")
-        with self.assertRaises(RuntimeError):
-            manual_reports.exportar_excel_bytes(datos_partido(), [])
+        self.assertGreater(len(datos), 3000)
 
     def test_pdf_sin_libreria_avisa_sin_romper(self):
         import importlib.util

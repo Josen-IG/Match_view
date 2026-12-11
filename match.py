@@ -219,6 +219,39 @@ hr { border-color: #243145; }
 .mv-logo i { color:#4E92FF; font-style:normal; }
 .mv-sub { color:#93A7C0; font-size:.81rem; margin-top:2px; }
 .mv-match { color:#BCCCE0; font-size:.88rem; }
+.mv-card { background:#12161F; border:1px solid #22304A; border-radius:16px;
+  padding:20px 22px; margin-bottom:16px; }
+.mv-card h3 { margin:0 0 14px; font-size:.95rem; letter-spacing:.09em;
+  text-transform:uppercase; color:#EEF1F6; }
+.mv-score { display:grid; grid-template-columns:1fr auto 1fr; align-items:center;
+  text-align:center; gap:18px; }
+.mv-team { font-size:1.65rem; font-weight:800; color:#EEF1F6; }
+.mv-goals { color:#9DB1CC; margin-top:6px; font-size:.92rem; }
+.mv-big { font-size:4.4rem; font-weight:900; line-height:1; color:#EEF1F6; }
+.mv-big i { color:#3D8BFF; font-style:normal; }
+.mv-meta { color:#9DB1CC; margin-top:8px; }
+.mv-kpi { display:grid; grid-template-columns:52px 1fr 52px; align-items:center;
+  gap:12px; font-weight:800; color:#EEF1F6; }
+.mv-kpi .r { text-align:right; }
+.mv-bar { height:11px; background:#1B2536; border-radius:99px; position:relative;
+  overflow:hidden; }
+.mv-bar b { position:absolute; top:0; bottom:0; }
+.mv-bar .a { right:50%; background:#3D8BFF; border-radius:99px 0 0 99px; }
+.mv-bar .b { left:50%; background:#EEF1F6; border-radius:0 99px 99px 0; }
+.mv-lab { text-align:center; color:#9DB1CC; font-size:.84rem; margin:2px 0 10px; }
+.mv-note { color:#9DB1CC; font-size:.88rem; line-height:1.5; }
+.mv-stat { text-align:center; padding:8px 4px; }
+.mv-stat b { display:block; font-size:2rem; color:#EEF1F6; }
+.mv-stat span { color:#9DB1CC; font-size:.86rem; }
+.mv-table { width:100%; border-collapse:collapse; color:#EEF1F6; }
+.mv-table td,.mv-table th { padding:9px 6px; border-bottom:1px solid #22304A;
+  text-align:left; }
+.mv-table th { color:#9DB1CC; font-size:.78rem; text-transform:uppercase;
+  letter-spacing:.06em; }
+.mv-num { font-weight:900; color:#3D8BFF; }
+.mv-section-title { margin:22px 0 10px; font-size:.95rem; letter-spacing:.09em;
+  text-transform:uppercase; color:#EEF1F6; }
+
 @media (max-width: 760px) {
   .block-container { padding-left:.8rem; padding-right:.8rem; }
   .mv-match { display:none; }
@@ -274,7 +307,7 @@ def registrar_marcador(dp, tipo, minuto, periodo, equipo, zona=None,
     desde la lista de la pantalla Partido). Devuelve (ok, mensaje). El dict guardado es el histórico
     de la app (Temporada/Competicion/Fecha/Descripcion/Periodo/Minuto/
     Equipo/Zona/Evento/Detalle/Jugador/Receptor) más Minuto_s,
-    Tiempo_video_s, Nota y Origen, para que el CSV de Power BI no cambie.
+    Tiempo_video_s, Nota y Origen, para que los datos descargados no cambien de formato.
     """
     equipos = [dp["eq_local"], dp["eq_visitante"]]
     convocatoria = {}
@@ -374,19 +407,19 @@ def _dibujar_campo_mano(ax):
     """Campo 105x68 dibujado a mano con matplotlib (fallback sin
     mplsoccer): rectángulo, línea central, círculo, áreas y porterías."""
     import matplotlib.patches as mpatches
-    ax.add_patch(mpatches.Rectangle((0, 0), 105, 68, fill=False, lw=1.5, ec="#333333"))
-    ax.plot([52.5, 52.5], [0, 68], color="#333333", lw=1.5)
-    ax.add_patch(mpatches.Circle((52.5, 34), 9.15, fill=False, lw=1.5, ec="#333333"))
-    ax.plot([52.5], [34], marker="o", ms=3, color="#333333")
+    ax.add_patch(mpatches.Rectangle((0, 0), 105, 68, fill=False, lw=1.5, ec="#9DB1CC"))
+    ax.plot([52.5, 52.5], [0, 68], color="#9DB1CC", lw=1.5)
+    ax.add_patch(mpatches.Circle((52.5, 34), 9.15, fill=False, lw=1.5, ec="#9DB1CC"))
+    ax.plot([52.5], [34], marker="o", ms=3, color="#9DB1CC")
     for x0 in (0, 105):
         sgn = 1 if x0 == 0 else -1
         ax.add_patch(mpatches.Rectangle((min(x0, x0 + sgn * 16.5), 13.84), 16.5, 40.32,
-                                        fill=False, lw=1.5, ec="#333333"))
+                                        fill=False, lw=1.5, ec="#9DB1CC"))
         ax.add_patch(mpatches.Rectangle((min(x0, x0 + sgn * 5.5), 24.84), 5.5, 18.32,
-                                        fill=False, lw=1.5, ec="#333333"))
-        ax.plot([x0 + sgn * 11], [34], marker="o", ms=3, color="#333333")
+                                        fill=False, lw=1.5, ec="#9DB1CC"))
+        ax.plot([x0 + sgn * 11], [34], marker="o", ms=3, color="#9DB1CC")
         ax.add_patch(mpatches.Rectangle((min(x0, x0 - sgn * 2.44), 30.34), 2.44, 7.32,
-                                        fill=False, lw=1.5, ec="#333333"))
+                                        fill=False, lw=1.5, ec="#9DB1CC"))
 
 
 # --- Visualizaciones del Menú Final (desde lo etiquetado a mano) ---
@@ -408,7 +441,7 @@ _ZONAS_CENTRO = {
 _ZONA_ANCHO = 35.0    # 105 / 3
 _ZONA_ALTO = 68.0 / 3  # ~22.67
 # Color de relleno del punto de tiro según el resultado (Detalle).
-_TIRO_COLORES = {"Gol": "#2E9E44", "A puerta": "#F2A007", "Fuera": "#9E9E9E"}
+_TIRO_COLORES = {"Gol": "#FFB020", "A puerta": "#3D8BFF", "Fuera": "#EEF1F6"}
 
 
 def _codigo_zona(valor):
@@ -446,7 +479,7 @@ def _campo_en_ax(ax):
     el dibujo a mano de _dibujar_campo_mano)."""
     if MPLSOCER_DISPONIBLE:
         pitch = Pitch(pitch_type="custom", pitch_length=105, pitch_width=68,
-                      pitch_color="white", line_color="#333333", linewidth=1.5)
+                      pitch_color="#0E241A", line_color="#9DB1CC", linewidth=1.5)
         pitch.draw(ax=ax)
     else:
         ax.set_xlim(0, 105)
@@ -455,6 +488,13 @@ def _campo_en_ax(ax):
         _dibujar_campo_mano(ax)
     ax.set_xticks([])
     ax.set_yticks([])
+
+
+def _estilo_figura(fig, axes):
+    """Fondo oscuro de la app para que los mapas encajen en Resultados."""
+    fig.patch.set_facecolor("#12161F")
+    for ax in axes:
+        ax.set_facecolor("#0E241A")
 
 
 def generar_figura_mapa_tiros(df_eventos, eq_local, eq_visitante,
@@ -488,7 +528,7 @@ def generar_figura_mapa_tiros(df_eventos, eq_local, eq_visitante,
         xs.append(x)
         ys.append(y)
         caras.append(_TIRO_COLORES.get(str(ev.get("Detalle", "")).strip(), "#9E9E9E"))
-        bordes.append(color_equipo.get(ev.get("Equipo"), "#666666"))
+        bordes.append(color_equipo.get(ev.get("Equipo"), "#9DB1CC"))
         n_dibujados += 1
     if n_dibujados == 0:
         return None, "Los tiros registrados no tienen una zona Z1-Z9 válida."
@@ -497,22 +537,23 @@ def generar_figura_mapa_tiros(df_eventos, eq_local, eq_visitante,
     ax.scatter(xs, ys, s=170, c=caras, edgecolors=bordes, linewidths=2.0, zorder=5)
     from matplotlib.lines import Line2D
     leyenda = [
-        Line2D([0], [0], marker="o", color="w", markerfacecolor=c, markeredgecolor="#333333",
+        Line2D([0], [0], marker="o", color="w", markerfacecolor=c, markeredgecolor="#9DB1CC",
                markersize=11, label=f"{det} ({sum(1 for f in caras if f == c)})")
         for det, c in _TIRO_COLORES.items() if c in caras
     ]
     leyenda += [
-        Line2D([0], [0], marker="o", color="w", markerfacecolor="white",
+        Line2D([0], [0], marker="o", color="w", markerfacecolor="#12161F",
                markeredgecolor=color_local, markeredgewidth=2.0, markersize=11,
                label=f"Borde: {eq_local}"),
-        Line2D([0], [0], marker="o", color="w", markerfacecolor="white",
+        Line2D([0], [0], marker="o", color="w", markerfacecolor="#12161F",
                markeredgecolor=color_visitante, markeredgewidth=2.0, markersize=11,
                label=f"Borde: {eq_visitante}"),
     ]
     ax.legend(handles=leyenda, loc="upper center", bbox_to_anchor=(0.5, -0.02),
-              ncol=3, frameon=False, fontsize=10)
+              ncol=3, frameon=False, fontsize=10, labelcolor="#EEF1F6")
     ax.set_title(f"Mapa de tiros — {eq_local} vs {eq_visitante} "
-                 f"({n_dibujados} tiros)", fontsize=13)
+                 f"({n_dibujados} tiros)", fontsize=13, color="#EEF1F6")
+    _estilo_figura(fig, [ax])
     fig.tight_layout()
     nota = ("Cada punto es un tiro etiquetado a mano, situado en el centro de "
             "su zona (Z1–Z3 tercio izquierdo, Z7–Z9 derecho): no es la posición "
@@ -551,14 +592,15 @@ def generar_figura_mapa_zonas(df_eventos, eq_local, eq_visitante,
                 (cx - _ZONA_ANCHO / 2, cy - _ZONA_ALTO / 2),
                 _ZONA_ANCHO, _ZONA_ALTO,
                 facecolor=color, alpha=(0.85 * n / vmax) if n > 0 else 0.0,
-                edgecolor="#333333", lw=0.8, zorder=2))
+                edgecolor="#9DB1CC", lw=0.8, zorder=2))
             ax.text(cx - _ZONA_ANCHO / 2 + 1.5, cy + _ZONA_ALTO / 2 - 3.5, z,
-                    fontsize=8, color="#555555", ha="left", va="top", zorder=4)
+                    fontsize=8, color="#9DB1CC", ha="left", va="top", zorder=4)
             ax.text(cx, cy, str(n), fontsize=14, fontweight="bold",
-                    color="#111111" if n > 0 else "#BBBBBB",
+                    color="#FFFFFF" if n > 0 else "#5B6B82",
                     ha="center", va="center", zorder=4)
-        ax.set_title(f"{equipo} ({sum(conteo.values())} eventos)", fontsize=12)
-    fig.suptitle("Actividad por zonas — eventos etiquetados a mano", fontsize=13)
+        ax.set_title(f"{equipo} ({sum(conteo.values())} eventos)", fontsize=12, color="#EEF1F6")
+    fig.suptitle("Actividad por zonas — eventos etiquetados a mano", fontsize=13, color="#EEF1F6")
+    _estilo_figura(fig, axes)
     fig.tight_layout(rect=[0, 0, 1, 0.94])
     nota = (f"Eventos por zona Z1–Z9 (Z1–Z3 tercio izquierdo, Z7–Z9 derecho). "
             f"Intensidad común a ambos equipos: el máximo es {vmax} eventos "
@@ -626,8 +668,7 @@ def generar_figura_red_pases(df_eventos, dp):
     if len(pases) == 0:
         return None, "Sin pases completados con pasador y receptor en este partido."
     eq_local, eq_visitante = dp["eq_local"], dp["eq_visitante"]
-    color_equipo = {eq_local: dp.get("color_local", "#1E88E5"),
-                    eq_visitante: dp.get("color_visitante", "#E53935")}
+    color_equipo = {eq_local: "#3D8BFF", eq_visitante: "#EEF1F6"}
     fig, axes = plt.subplots(1, 2, figsize=(11, 6.2))
     alguna = False
     for ax, equipo in ((axes[0], eq_local), (axes[1], eq_visitante)):
@@ -646,8 +687,8 @@ def generar_figura_red_pases(df_eventos, dp):
         n_pases = sum(pares.values())
         if not pares:
             ax.text(52.5, 34, "Sin pases\ncompletados", ha="center", va="center",
-                    fontsize=11, color="#888888")
-            ax.set_title(f"{equipo} (0 pases)", fontsize=12)
+                    fontsize=11, color="#9DB1CC")
+            ax.set_title(f"{equipo} (0 pases)", fontsize=12, color="#EEF1F6")
             continue
         alguna = True
         max_n = max(pares.values())
@@ -658,12 +699,12 @@ def generar_figura_red_pases(df_eventos, dp):
                     lw=0.8 + 3.0 * (n / max_n), alpha=0.75, zorder=3,
                     solid_capstyle="round")
             ax.text((xa + xb) / 2, (ya + yb) / 2 + 2.2, str(n), fontsize=9,
-                    fontweight="bold", color="#333333", ha="center",
+                    fontweight="bold", color="#9DB1CC", ha="center",
                     va="bottom", zorder=4)
         for etiqueta, total in implicados.items():
             x, y = _posicion_jugador_formacion(dp, equipo, etiqueta)
             ax.scatter([x], [y], s=180 + 90 * min(total, 12),
-                       c=color_equipo[equipo], edgecolors="white",
+                       c=color_equipo[equipo], edgecolors="#EEF1F6",
                        linewidths=1.5, zorder=5)
             # Etiqueta corta (dorsal + primer nombre) para que no se
             # solapen las de jugadores cercanos en la misma línea.
@@ -671,13 +712,14 @@ def generar_figura_red_pases(df_eventos, dp):
             _corto = _partes[0] + (" " + _partes[1].split()[0]
                                    if len(_partes) > 1 else "")
             ax.text(x, y - 4.5, _corto, fontsize=8, ha="center",
-                    va="top", zorder=6)
-        ax.set_title(f"{equipo} ({n_pases} pases)", fontsize=12)
+                    va="top", zorder=6, color="#EEF1F6")
+        ax.set_title(f"{equipo} ({n_pases} pases)", fontsize=12, color="#EEF1F6")
     if not alguna:
         plt.close(fig)
         return None, "Sin pases completados con pasador y receptor en este partido."
     fig.suptitle("Red de pases — solo pases completados, registrados en vivo",
-                 fontsize=13)
+                 fontsize=13, color="#EEF1F6")
+    _estilo_figura(fig, axes)
     fig.tight_layout(rect=[0, 0, 1, 0.94])
     nota = ("Nodos en la posición de su formación (suplentes: centro de su "
             "línea); el tamaño es el nº de pases en los que participa el "
@@ -1012,189 +1054,401 @@ elif st.session_state.pagina == "partido":
 # --- 6. PANTALLA 3: MENÚ FINAL / POST-PARTIDO ---
 elif st.session_state.pagina == "final":
     dp = st.session_state.datos_partido
+    _eq_local, _eq_visitante = dp["eq_local"], dp["eq_visitante"]
 
-    col_b1, col_b2 = st.columns([1, 3])
+    col_b1, col_b2 = st.columns([1, 4])
     with col_b1:
         if st.button("⬅️ Volver al Partido", use_container_width=True):
             st.session_state.pagina = "partido"
             st.rerun()
     with col_b2:
-        st.markdown(f"### 📊 Menú Final y Post-Partido: {dp['eq_local']} vs {dp['eq_visitante']} ({dp['descripcion']})")
-
-    st.divider()
+        st.markdown("### Resultados del partido")
 
     if not st.session_state.eventos:
-        st.warning("⚠️ No hay eventos registrados en este partido.")
-        _guardados_vacios = manual_reports.listar_partidos_guardados(Path("partidos"))
-        if _guardados_vacios:
-            st.markdown("#### 💾 Cargar un partido guardado")
+        st.markdown(
+            '<div class="mv-card"><h3>Todavía no hay marcadores</h3>'
+            '<p class="mv-note">Marca las acciones en la pantalla Partido '
+            'o abre un partido guardado para ver aquí su informe.</p></div>',
+            unsafe_allow_html=True)
+        if manual_reports.listar_partidos_guardados(Path("partidos")):
+            st.markdown("#### Abrir un partido guardado")
             _cargar_partido_guardado_ui()
     else:
-        df_base = pd.DataFrame(st.session_state.eventos)
+        # Contenedores en el orden visual de la pantalla. La tabla
+        # editable va plegada al final, pero se rellena primero en el
+        # código para que cualquier corrección actualice el informe.
+        _cont_hero = st.container()
+        _cont_principal = st.container()
+        _cont_detalle = st.container()
+        _cont_mapas = st.container()
+        _cont_jugadores = st.container()
+        _cont_clips = st.container()
+        _cont_descargas = st.container()
+        _cont_ajustes = st.container()
+        _cont_editor = st.expander(
+            "Ver y corregir todos los marcadores", expanded=False)
 
-        st.markdown("#### 🛠️ Desglose y Modificación del CSV")
-        st.caption("Edita cualquier celda antes de generar el archivo definitivo para Power BI[cite: 1].")
-        
-        df_editado = st.data_editor(df_base, num_rows="dynamic", use_container_width=True, key="editor_csv_final")
+        _df_base = pd.DataFrame(st.session_state.eventos)
+        for _col in ("Zona", "Jugador", "Receptor", "Nota", "Detalle"):
+            if _col in _df_base.columns:
+                _df_base[_col] = _df_base[_col].fillna("")
+        with _cont_editor:
+            st.caption(
+                "Solo para corregir. Al cambiar una celda, el informe de "
+                "arriba se actualiza.")
+            _columnas_ocultas = {
+                _col: None for _col in (
+                    "ID", "Temporada", "Competicion", "Fecha", "Descripcion",
+                    "Minuto_s", "Tiempo_video_s", "Origen")
+                if _col in _df_base.columns}
+            df_editado = st.data_editor(
+                _df_base, num_rows="dynamic", use_container_width=True,
+                key="editor_marcadores_final",
+                column_config=_columnas_ocultas)
+        _eventos = df_editado.to_dict("records")
+        _analitica = manual_reports.analitica_partido(
+            _eventos, dp, st.session_state.get("posesion_estimada"))
+        _marcador = _analitica["marcador"]
 
-        st.divider()
-        st.markdown("#### 📈 Estadísticas Resumidas")
-        st.caption("Solo con marcadores manuales. El marcador es el de los goles marcados a mano.")
-        _marcadores, _n_sin_tipo = manual_reports.marcadores_desde_eventos(
-            df_editado.to_dict("records"),
-            [dp["eq_local"], dp["eq_visitante"]])
-        _resumen = resumen_partido(
-            _marcadores, [dp["eq_local"], dp["eq_visitante"]])
-        _goles_l = _resumen["marcador"][dp["eq_local"]]
-        _goles_v = _resumen["marcador"][dp["eq_visitante"]]
-        st.markdown(f"### ⚽ {dp['eq_local']} {_goles_l} – {_goles_v} {dp['eq_visitante']}")
-        if _n_sin_tipo:
-            st.info(f"{_n_sin_tipo} evento(s) de versiones anteriores (p. ej. Tarjeta genérica o Ataque Posicional) no tienen tipo manual: se conservan en la tabla y en el CSV, pero no entran en los conteos por tipo.")
-        _etiquetas_tipo = {"gol": "Goles", "tiro_puerta": "Tiros a puerta", "tiro_fuera": "Tiros fuera", "corner": "Córners", "falta": "Faltas", "amarilla": "Amarillas", "roja": "Rojas", "fuera_juego": "Fueras de juego", "sustitucion": "Sustituciones", "parada": "Paradas", "perdida": "Pérdidas", "recuperacion": "Recuperaciones", "pase": "Pases", "centro": "Centros"}
-        _filas_resumen = [{"Tipo": _etiquetas_tipo[t],
-                           dp["eq_local"]: _resumen["por_equipo"][dp["eq_local"]][t],
-                           dp["eq_visitante"]: _resumen["por_equipo"][dp["eq_visitante"]][t]}
-                          for t in _etiquetas_tipo]
-        st.dataframe(pd.DataFrame(_filas_resumen), use_container_width=True, hide_index=True)
+        def _goles_html(eq):
+            goles = _analitica["goles"][eq]
+            if not goles:
+                return "Sin goles registrados"
+            return " · ".join(
+                escape_html(f"⚽ {g['minuto']} {g['jugador']}".strip())
+                for g in goles)
 
-        col_st1, col_st2 = st.columns(2)
-        with col_st1:
-            st.markdown("**📊 Conteo por Tipo de Evento:**")
-            if "Evento" in df_editado.columns:
-                res_ev = df_editado["Evento"].value_counts().reset_index()
-                res_ev.columns = ["Evento", "Total"]
-                st.dataframe(res_ev, use_container_width=True, hide_index=True)
-        
-        with col_st2:
-            st.markdown("**📍 Conteo por Zona del Campo:**")
-            if "Zona" in df_editado.columns:
-                res_zn = df_editado["Zona"].value_counts().reset_index()
-                res_zn.columns = ["Zona", "Total"]
-                st.dataframe(res_zn, use_container_width=True, hide_index=True)
+        _fecha = dp.get("fecha")
+        _fecha_txt = (_fecha.strftime("%d/%m/%Y")
+                      if hasattr(_fecha, "strftime") else str(_fecha or ""))
+        with _cont_hero:
+            st.markdown(
+                '<div class="mv-card"><div class="mv-score">'
+                f'<div><div class="mv-team">{escape_html(str(_eq_local))}</div>'
+                f'<div class="mv-goals">{_goles_html(_eq_local)}</div></div>'
+                f'<div><div class="mv-big">{_marcador[_eq_local]}'
+                f'<i>–</i>{_marcador[_eq_visitante]}</div>'
+                f'<div class="mv-meta">{escape_html(str(dp.get("competicion", "")))}'
+                f' · {escape_html(str(dp.get("descripcion", "")))}'
+                f' · {escape_html(_fecha_txt)}</div></div>'
+                f'<div><div class="mv-team">{escape_html(str(_eq_visitante))}</div>'
+                f'<div class="mv-goals">{_goles_html(_eq_visitante)}</div></div>'
+                '</div></div>',
+                unsafe_allow_html=True)
+            if _analitica["n_sin_tipo"]:
+                st.caption(
+                    f"{_analitica['n_sin_tipo']} marcador(es) de versiones "
+                    "anteriores se conservan en la lista de clips, pero no "
+                    "entran en las gráficas.")
 
-        st.divider()
-        st.markdown("#### 🎯 Visualizaciones (desde lo etiquetado a mano)")
-        st.caption("Solo con lo registrado a mano (en vivo o sobre vídeo). La red de "
-                   "pases usa los pases con pasador y receptor de la acción "
-                   "\"Pase\"; sin pases registrados no se dibuja.")
+        with _cont_principal:
+            col_comp, col_momento = st.columns([1.05, 1])
+            with col_comp:
+                _filas = []
+                for _fila in _analitica["comparativa"]:
+                    _total = _fila["local"] + _fila["visitante"]
+                    _ancho_l = 50 * _fila["local"] / _total if _total else 0
+                    _ancho_v = 50 * _fila["visitante"] / _total if _total else 0
+                    _filas.append(
+                        f'<div class="mv-kpi"><span class="r">'
+                        f'{_fila["local"]}{_fila["sufijo"]}</span>'
+                        f'<div class="mv-bar"><b class="a" '
+                        f'style="width:{_ancho_l:.1f}%"></b>'
+                        f'<b class="b" style="width:{_ancho_v:.1f}%"></b></div>'
+                        f'<span>{_fila["visitante"]}{_fila["sufijo"]}</span></div>'
+                        f'<div class="mv-lab">'
+                        f'{escape_html(_fila["etiqueta"])}</div>')
+                st.markdown(
+                    '<div class="mv-card"><h3>Comparativa</h3>'
+                    + "".join(_filas)
+                    + f'<p class="mv-note">Azul: {escape_html(str(_eq_local))}'
+                    f' · Blanco: {escape_html(str(_eq_visitante))}. '
+                    'Tiros a puerta incluye los goles.</p></div>',
+                    unsafe_allow_html=True)
+            with col_momento:
+                st.markdown(
+                    '<h3 class="mv-section-title">Momento del partido</h3>'
+                    '<p class="mv-note">Acciones registradas por tramo de '
+                    '15 minutos, sin contar sustituciones.</p>',
+                    unsafe_allow_html=True)
+                if MPL_DISPONIBLE:
+                    _momento = _analitica["momento"]
+                    _x = list(range(len(_momento)))
+                    _fig, _ax = plt.subplots(figsize=(7.2, 4.1))
+                    _fig.patch.set_facecolor("#12161F")
+                    _ax.set_facecolor("#12161F")
+                    _ancho_barra = 0.38
+                    _b1 = _ax.bar(
+                        [i - _ancho_barra / 2 for i in _x],
+                        [f["local"] for f in _momento], _ancho_barra,
+                        color="#3D8BFF", label=str(_eq_local))
+                    _b2 = _ax.bar(
+                        [i + _ancho_barra / 2 for i in _x],
+                        [f["visitante"] for f in _momento], _ancho_barra,
+                        color="#EEF1F6", label=str(_eq_visitante))
+                    for _barras in (_b1, _b2):
+                        for _barra in _barras:
+                            _ax.text(
+                                _barra.get_x() + _barra.get_width() / 2,
+                                _barra.get_height() + 0.12,
+                                str(int(_barra.get_height())),
+                                ha="center", va="bottom", fontsize=9,
+                                color="#EEF1F6", fontweight="bold")
+                    _ax.set_xticks(_x)
+                    _ax.set_xticklabels([f["etiqueta"] for f in _momento],
+                                        color="#9DB1CC")
+                    _ax.tick_params(axis="y", colors="#9DB1CC")
+                    _ax.set_ylim(0, max(
+                        [max(f["local"], f["visitante"])
+                         for f in _momento] + [1]) * 1.22)
+                    _ax.grid(axis="y", color="#22304A", linewidth=0.7)
+                    _ax.set_axisbelow(True)
+                    for _lado in ("top", "right", "left"):
+                        _ax.spines[_lado].set_visible(False)
+                    _ax.spines["bottom"].set_color("#22304A")
+                    _ax.legend(frameon=False, labelcolor="#EEF1F6",
+                               loc="upper center",
+                               bbox_to_anchor=(0.5, 1.14), ncol=2)
+                    _fig.tight_layout()
+                    _mostrar_figura_streamlit(_fig)
+                    plt.close(_fig)
 
-        fig_tiros, nota_tiros = generar_figura_mapa_tiros(
-            df_editado, dp["eq_local"], dp["eq_visitante"],
-            dp.get("color_local", "#1E88E5"), dp.get("color_visitante", "#E53935"))
-        if fig_tiros is None:
-            st.info(f"🎯 Mapa de tiros: {nota_tiros}")
-        else:
-            _mostrar_figura_streamlit(fig_tiros)
-            st.caption(nota_tiros)
-            plt.close(fig_tiros)
+        with _cont_detalle:
+            col_ef, col_abp, col_disc = st.columns(3)
+            with col_ef:
+                _bloques = []
+                for _eq in (_eq_local, _eq_visitante):
+                    _ef = _analitica["eficiencia"][_eq]
+                    _conv = (f"{_ef['conversion']}%" if _ef["conversion"]
+                             is not None else "—")
+                    _puerta = (f"{_ef['pct_a_puerta']}%"
+                               if _ef["pct_a_puerta"] is not None else "—")
+                    _bloques.append(
+                        f'<p class="mv-note"><b>{escape_html(str(_eq))}</b></p>'
+                        f'<div class="mv-stat"><b>{_conv}</b>'
+                        '<span>conversión gol / tiro</span></div>'
+                        f'<div class="mv-stat"><b>{_puerta}</b>'
+                        f'<span>tiros a puerta · {_ef["a_puerta"]} de '
+                        f'{_ef["tiros"]}</span></div>')
+                st.markdown(
+                    '<div class="mv-card"><h3>Eficiencia</h3>'
+                    + "".join(_bloques) + "</div>",
+                    unsafe_allow_html=True)
+            with col_abp:
+                _filas = []
+                for _etiqueta, _clave in (("Córners", "corners"),
+                                          ("Faltas", "faltas"),
+                                          ("Centros", "centros")):
+                    _filas.append(
+                        f'<tr><td>{_etiqueta}</td>'
+                        f'<td class="mv-num">'
+                        f'{_analitica["balon_parado"][_eq_local][_clave]}</td>'
+                        f'<td class="mv-num">'
+                        f'{_analitica["balon_parado"][_eq_visitante][_clave]}'
+                        '</td></tr>')
+                _zonas = []
+                for _eq in (_eq_local, _eq_visitante):
+                    _zc = _analitica["balon_parado"][_eq]["zonas_corner"]
+                    _texto = ", ".join(f"{z}: {n}" for z, n in
+                                       sorted(_zc.items())) or "sin zona"
+                    _zonas.append(
+                        f'<p class="mv-note">Córners de '
+                        f'{escape_html(str(_eq))} por zona: '
+                        f'{escape_html(_texto)}.</p>')
+                st.markdown(
+                    '<div class="mv-card"><h3>Balón parado</h3>'
+                    '<table class="mv-table"><tr><th></th>'
+                    f'<th>{escape_html(str(_eq_local))}</th>'
+                    f'<th>{escape_html(str(_eq_visitante))}</th></tr>'
+                    + "".join(_filas) + "</table>" + "".join(_zonas)
+                    + '<p class="mv-note">Solo lo registrado: no se afirma '
+                    'el origen de ningún tiro o gol.</p></div>',
+                    unsafe_allow_html=True)
+            with col_disc:
+                _filas = []
+                for _etiqueta, _clave in (("Amarillas", "amarillas"),
+                                          ("Rojas", "rojas"),
+                                          ("Faltas", "faltas")):
+                    _filas.append(
+                        f'<tr><td>{_etiqueta}</td>'
+                        f'<td class="mv-num">'
+                        f'{_analitica["disciplina"][_eq_local][_clave]}</td>'
+                        f'<td class="mv-num">'
+                        f'{_analitica["disciplina"][_eq_visitante][_clave]}'
+                        '</td></tr>')
+                _tramos = " · ".join(
+                    f"{f['etiqueta']} "
+                    f"{_analitica['disciplina'][_eq_local]['faltas_por_tramo'][i]}"
+                    f"–{_analitica['disciplina'][_eq_visitante]['faltas_por_tramo'][i]}"
+                    for i, f in enumerate(_analitica["momento"]))
+                st.markdown(
+                    '<div class="mv-card"><h3>Disciplina</h3>'
+                    '<table class="mv-table"><tr><th></th>'
+                    f'<th>{escape_html(str(_eq_local))}</th>'
+                    f'<th>{escape_html(str(_eq_visitante))}</th></tr>'
+                    + "".join(_filas) + "</table>"
+                    f'<p class="mv-note">Faltas por tramo '
+                    f'({escape_html(str(_eq_local))}–'
+                    f'{escape_html(str(_eq_visitante))}): '
+                    f'{escape_html(_tramos)}.</p></div>',
+                    unsafe_allow_html=True)
 
-        fig_zonas, nota_zonas = generar_figura_mapa_zonas(
-            df_editado, dp["eq_local"], dp["eq_visitante"],
-            dp.get("color_local", "#1E88E5"), dp.get("color_visitante", "#E53935"))
-        if fig_zonas is None:
-            st.info(f"📍 Actividad por zonas: {nota_zonas}")
-        else:
-            _mostrar_figura_streamlit(fig_zonas)
-            st.caption(nota_zonas)
-            plt.close(fig_zonas)
+        with _cont_mapas:
+            col_tiros, col_zonas = st.columns(2)
+            with col_tiros:
+                st.markdown('<h3 class="mv-section-title">Mapa de tiros</h3>',
+                            unsafe_allow_html=True)
+                _fig, _nota = generar_figura_mapa_tiros(
+                    df_editado, _eq_local, _eq_visitante,
+                    "#3D8BFF", "#EEF1F6")
+                if _fig is None:
+                    st.info(_nota)
+                else:
+                    _mostrar_figura_streamlit(_fig)
+                    st.caption(_nota)
+                    plt.close(_fig)
+            with col_zonas:
+                st.markdown(
+                    '<h3 class="mv-section-title">Actividad por zonas</h3>',
+                    unsafe_allow_html=True)
+                _fig, _nota = generar_figura_mapa_zonas(
+                    df_editado, _eq_local, _eq_visitante,
+                    "#3D8BFF", "#EEF1F6")
+                if _fig is None:
+                    st.info(_nota)
+                else:
+                    _mostrar_figura_streamlit(_fig)
+                    st.caption(_nota)
+                    plt.close(_fig)
 
-        fig_red, nota_red = generar_figura_red_pases(df_editado, dp)
-        if fig_red is None:
-            st.info(f"🔗 Red de pases: {nota_red}")
-        else:
-            _mostrar_figura_streamlit(fig_red)
-            st.caption(nota_red)
-            plt.close(fig_red)
+        with _cont_jugadores:
+            st.markdown(
+                '<h3 class="mv-section-title">Jugadores destacados</h3>',
+                unsafe_allow_html=True)
+            col_jl, col_jv = st.columns(2)
+            for _col, _eq in ((col_jl, _eq_local), (col_jv, _eq_visitante)):
+                with _col:
+                    _destacados = _analitica["destacados"][_eq]
+                    if not _destacados:
+                        st.info(f"Sin acciones registradas de {_eq}.")
+                    else:
+                        _filas = "".join(
+                            f'<tr><td>{escape_html(j["jugador"])}</td>'
+                            f'<td class="mv-num">{j["acciones"]}</td>'
+                            f'<td>{escape_html(j["resumen"])}</td></tr>'
+                            for j in _destacados)
+                        st.markdown(
+                            f'<p class="mv-note"><b>'
+                            f'{escape_html(str(_eq))}</b></p>'
+                            '<table class="mv-table"><tr><th>Jugador</th>'
+                            '<th>Acciones</th><th>Detalle</th></tr>'
+                            + _filas + "</table>",
+                            unsafe_allow_html=True)
+            _hay_pases = bool(
+                "Evento" in df_editado.columns
+                and ((df_editado["Evento"] == "Pase")
+                     & (df_editado.get("Detalle", "") == "Completado")).any())
+            if _hay_pases:
+                with st.expander("Red de pases", expanded=False):
+                    _fig, _nota = generar_figura_red_pases(df_editado, dp)
+                    if _fig is None:
+                        st.info(_nota)
+                    else:
+                        _mostrar_figura_streamlit(_fig)
+                        st.caption(_nota)
+                        plt.close(_fig)
 
-        _guardados = manual_reports.listar_partidos_guardados(Path("partidos"))
-        if _guardados:
-            st.info(f"📈 Partidos guardados en local: {len(_guardados)}. El histórico ya existe: guarda cada jornada y podrás compararlas (la comparativa por jornada es una mejora pendiente).")
-        else:
-            st.info("📈 Tendencias por jornada: no disponibles todavía. Guarda este partido en local y los siguientes se podrán comparar con él.")
+        with _cont_clips:
+            st.markdown(
+                '<h3 class="mv-section-title">Lista de clips por minuto</h3>'
+                '<p class="mv-note">Para revisar en la cabina: abre el vídeo '
+                'en Partido y salta a cada minuto. El vídeo no sale de tu '
+                'ordenador.</p>',
+                unsafe_allow_html=True)
+            _clips_df = pd.DataFrame([{
+                "Minuto": c["minuto"],
+                "Acción": c["accion"],
+                "Equipo": c["equipo"],
+                "Jugador": (c["jugador"] + (f" → {c['receptor']}"
+                                            if c["receptor"] else "")),
+                "Zona": c["zona"],
+                "Nota": c["nota"],
+            } for c in _analitica["clips"]])
+            st.dataframe(_clips_df, use_container_width=True,
+                         hide_index=True,
+                         height=min(420, 44 + 35 * len(_clips_df)))
 
-        st.markdown("#### 💾 Posesión estimada y guardado local")
-        st.caption("La posesión NO se calcula: no se puede medir desde marcadores sueltos. Si la estimas tú, se guarda y se muestra siempre como «estimada por el usuario, no medida».")
-        _pos_actual = st.session_state.get("posesion_estimada") or {}
-        _pos_local = st.number_input(
-            f"Posesión estimada de {dp['eq_local']} (%) — opcional",
-            min_value=0, max_value=100,
-            value=int(_pos_actual.get(dp["eq_local"], 50)),
-            key="posesion_estimada_input")
-        if st.button("Guardar posesión estimada", key="guardar_posesion_btn"):
-            st.session_state["posesion_estimada"] = {
-                dp["eq_local"]: int(_pos_local),
-                dp["eq_visitante"]: 100 - int(_pos_local)}
-            st.success(f"Posesión estimada guardada: {dp['eq_local']} {int(_pos_local)}% – {dp['eq_visitante']} {100 - int(_pos_local)}% (estimada por el usuario, no medida).")
-        _pos = st.session_state.get("posesion_estimada")
-        if _pos:
-            st.caption(f"Posesión estimada por el usuario, no medida: {dp['eq_local']} {_pos.get(dp['eq_local'])}% – {dp['eq_visitante']} {_pos.get(dp['eq_visitante'])}%")
-        col_g1, col_g2 = st.columns(2)
-        with col_g1:
-            if st.button("💾 Guardar partido en local", type="primary", use_container_width=True):
+        with _cont_descargas:
+            st.markdown('<h3 class="mv-section-title">Descargas</h3>',
+                        unsafe_allow_html=True)
+            col_pdf, col_datos, col_clips = st.columns(3)
+            _nombre_base = f"{_eq_local}_vs_{_eq_visitante}_{dp.get('fecha', '')}"
+            with col_pdf:
                 try:
-                    _ruta_guardado = manual_reports.guardar_partido(
-                        Path("partidos"), dp, df_editado.to_dict("records"),
-                        posesion_estimada=st.session_state.get("posesion_estimada"))
-                    st.success(f"Partido guardado en {_ruta_guardado}")
-                except FileExistsError as err:
-                    st.error(str(err))
-                except OSError as err:
-                    st.error(f"No se pudo guardar el partido: {err}")
-        with col_g2:
-            _cargar_partido_guardado_ui()
-
-        st.divider()
-
-        col_down1, col_down2 = st.columns([2, 2])
-        with col_down1:
-            csv_final = manual_reports.eventos_a_csv_text(
-                df_editado.to_dict("records"), dp).encode("utf-8")
-            st.download_button(
-                label="📥 Descargar CSV Definitivo para Power BI",
-                data=csv_final,
-                file_name=f"FINAL_{dp['eq_local']}_vs_{dp['eq_visitante']}_{dp['fecha']}.csv",
-                mime="text/csv",
-                type="primary",
-                use_container_width=True
-            )
-            st.download_button(
-                label="📥 Descargar JSON del partido",
-                data=manual_reports.partido_a_json(
-                    dp, df_editado.to_dict("records"),
-                    posesion_estimada=st.session_state.get("posesion_estimada")).encode("utf-8"),
-                file_name=f"PARTIDO_{dp['eq_local']}_vs_{dp['eq_visitante']}_{dp['fecha']}.json",
-                mime="application/json",
-                use_container_width=True
-            )
-            try:
-                _excel_bytes = manual_reports.exportar_excel_bytes(
-                    dp, df_editado.to_dict("records"),
-                    posesion_estimada=st.session_state.get("posesion_estimada"))
+                    st.download_button(
+                        "📄 Descargar informe PDF",
+                        data=manual_reports.exportar_pdf_bytes(
+                            dp, _eventos,
+                            posesion_estimada=st.session_state.get(
+                                "posesion_estimada")),
+                        file_name=f"Informe_{_nombre_base}.pdf",
+                        mime="application/pdf", type="primary",
+                        use_container_width=True)
+                except RuntimeError as err:
+                    st.info(str(err))
+            with col_datos:
                 st.download_button(
-                    label="📥 Descargar Excel",
-                    data=_excel_bytes,
-                    file_name=f"PARTIDO_{dp['eq_local']}_vs_{dp['eq_visitante']}_{dp['fecha']}.xlsx",
-                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    use_container_width=True
-                )
-            except RuntimeError as err:
-                st.info(f"Excel: {err}")
-            try:
-                _pdf_bytes = manual_reports.exportar_pdf_bytes(
-                    dp, df_editado.to_dict("records"),
-                    posesion_estimada=st.session_state.get("posesion_estimada"))
+                    "⬇️ Descargar datos del partido",
+                    data=manual_reports.eventos_a_csv_text(
+                        _eventos, dp).encode("utf-8"),
+                    file_name=f"Datos_del_partido_{_nombre_base}.csv",
+                    mime="text/csv", use_container_width=True)
+            with col_clips:
                 st.download_button(
-                    label="📥 Descargar PDF",
-                    data=_pdf_bytes,
-                    file_name=f"PARTIDO_{dp['eq_local']}_vs_{dp['eq_visitante']}_{dp['fecha']}.pdf",
-                    mime="application/pdf",
-                    use_container_width=True
-                )
-            except RuntimeError as err:
-                st.info(f"PDF: {err}")
-        with col_down2:
-            if st.button("🔄 Borrar datos y empezar nuevo partido", use_container_width=True):
-                st.session_state.eventos = []
-                st.session_state.pop("posesion_estimada", None)
-                st.session_state.pagina = "alineaciones"
-                st.rerun()
+                    "🎬 Descargar lista de clips",
+                    data=manual_reports.clips_a_texto(
+                        _eventos, dp).encode("utf-8"),
+                    file_name=f"Lista_de_clips_{_nombre_base}.txt",
+                    mime="text/plain", use_container_width=True)
+
+        with _cont_ajustes:
+            st.markdown(
+                '<h3 class="mv-section-title">Posesión estimada y partidos '
+                'guardados</h3><p class="mv-note">La posesión no se '
+                'calcula desde marcadores sueltos. Si la estimas tú, se '
+                'muestra siempre como estimada, no medida.</p>',
+                unsafe_allow_html=True)
+            col_pos, col_guardar, col_abrir = st.columns(3)
+            with col_pos:
+                _pos_actual = st.session_state.get("posesion_estimada") or {}
+                _pos_local = st.slider(
+                    f"Posesión estimada de {_eq_local} (%)",
+                    min_value=0, max_value=100,
+                    value=int(_pos_actual.get(_eq_local, 50)),
+                    key="posesion_estimada_input")
+                if st.button("Guardar posesión estimada",
+                             use_container_width=True):
+                    st.session_state["posesion_estimada"] = {
+                        _eq_local: int(_pos_local),
+                        _eq_visitante: 100 - int(_pos_local)}
+                    st.rerun()
+            with col_guardar:
+                st.write("")
+                if st.button("💾 Guardar este partido", type="primary",
+                             use_container_width=True):
+                    try:
+                        _ruta = manual_reports.guardar_partido(
+                            Path("partidos"), dp, _eventos,
+                            posesion_estimada=st.session_state.get(
+                                "posesion_estimada"))
+                        st.success(f"Partido guardado: {_ruta.name}")
+                    except (FileExistsError, OSError) as err:
+                        st.error(f"No se pudo guardar: {err}")
+                if st.button("🔄 Empezar un partido nuevo",
+                             use_container_width=True):
+                    st.session_state.eventos = []
+                    st.session_state.pop("posesion_estimada", None)
+                    st.session_state.pagina = "alineaciones"
+                    st.rerun()
+            with col_abrir:
+                _cargar_partido_guardado_ui()
