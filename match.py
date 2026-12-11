@@ -177,13 +177,12 @@ if not st.session_state.authenticated:
 .block-container { max-width: 1560px; padding-top: 2.4rem; padding-bottom: 1rem; }
 .mv-logo { font-weight:800; letter-spacing:.11em; color:#F4F7FB; font-size:1.15rem; }
 .mv-logo i { color:#4E92FF; font-style:normal; }
-.mv-credito { font-style:italic; color:#D6E4F5; font-size:1rem; margin-top:5px; }
+.mv-credito { font-style:italic; color:#93A5BD; font-size:.8rem; margin-top:28px; }
 .mv-credito b { color:#7FB2FF; font-weight:600; }
 .mv-acceso { margin:34px 0 12px; font-size:1.05rem; font-weight:700;
   color:#EEF1F6; letter-spacing:-.01em; }
 </style>
 <div class="mv-logo">MATCH <i>VIEW</i></div>
-<div class="mv-credito">Diseñado por <b>@josen.analyst</b></div>
 <div class="mv-acceso">🔒 Acceso</div>
 """, unsafe_allow_html=True)
     # Con st.form, pulsar Enter en la contraseña envía el formulario
@@ -197,6 +196,10 @@ if not st.session_state.authenticated:
             st.rerun()
         else:
             st.error("Llave incorrecta")
+    # Firma sutil al pie de la pantalla de acceso.
+    st.markdown(
+        '<div class="mv-credito">Diseñado por <b>@josen.analyst</b></div>',
+        unsafe_allow_html=True)
     st.stop()
 
 # --- Diseño visual: navegación única, componentes compactos ---
