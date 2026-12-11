@@ -31,9 +31,19 @@ La app tiene 3 pantallas: Configurar (alineaciones), Partido
 
 ## Acceso
 
-La pantalla de acceso pide una llave. Se lee de la variable de entorno
-`MATCH_VIEW_PASSWORD` o de los secrets de Streamlit
-(`.streamlit/secrets.toml`).
+La pantalla de acceso pide una llave. Se lee de los secrets de
+Streamlit (`access_password`), de la variable de entorno
+`MATCH_VIEW_PASSWORD` o, si no hay ninguna de las dos, de la llave de
+reserva escrita en el código. Como el repo es público, esa reserva la
+puede leer cualquiera: en Streamlit Cloud pon una llave propia en
+**Settings → Secrets** de la app, con comillas:
+
+```toml
+access_password = "tu-llave"
+```
+
+En local, lo mismo en `.streamlit/secrets.toml`, o la variable de
+entorno `MATCH_VIEW_PASSWORD` antes de arrancar Streamlit.
 
 ## Cómo se marca un partido
 
@@ -144,8 +154,10 @@ abrir partidos sigue funcionando desde Resultados.
 | --- | --- |
 | `match.py` | Aplicación Streamlit manual (1.409 líneas) |
 | `partido_html/index.html` | Cabina Partido en HTML: vídeo local sin subida (>5 GB), botonera agrupada, registro y línea de tiempo |
+| `acceso.py` | Llave de acceso: secret, variable de entorno o reserva |
 | `manual_events.py` | Marcadores: 14 tipos, validación, zonas Z1–Z9 |
 | `manual_reports.py` | Analítica de Resultados, informe PDF, datos del partido y guardado en `partidos/` |
+| `tests/test_acceso.py` | 9 tests de la llave de acceso |
 | `tests/test_manual_events.py` | 15 tests |
 | `tests/test_manual_reports.py` | 19 tests |
 | `tests/test_partido_componente.py` | 15 tests de los eventos del componente HTML |
@@ -153,7 +165,7 @@ abrir partidos sigue funcionando desde Resultados.
 | `partidos/` | Partidos guardados, un JSON por partido |
 
 Verificación de la cabina Partido y del rediseño de Resultados
-(2026-12-11, solo en local): `compileall` sin errores, **49 tests,
+(2026-12-11, solo en local): `compileall` sin errores, **58 tests,
 todos OK (1 saltado)**, sintaxis JS comprobada con Node, AppTest con
 Streamlit 1.68.0 sin excepciones en las 3 pantallas y capturas de
 escritorio con datos de demostración. No se probó todavía con un

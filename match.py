@@ -13,6 +13,7 @@ from html import escape as escape_html
 from manual_events import (crear_marcador, resumen_partido, TIPOS,
                            normalizar_evento_componente, registrar_nonce)
 import manual_reports
+from acceso import llave_correcta, resolver_llave
 
 
 # matplotlib/numpy vienen con Streamlit; se importan con guarda para que
@@ -155,11 +156,14 @@ if "datos_partido" not in st.session_state:
 import os as _os
 
 def _llave_acceso():
+    # En Streamlit Cloud st.secrets existe aunque no tenga
+    # access_password y .get() devuelve None: hay que caer entonces a
+    # la variable de entorno y a la reserva (ver acceso.py).
     try:
-        return st.secrets.get("access_password")
+        secret = st.secrets.get("access_password")
     except Exception:
-        pass
-    return _os.environ.get("MATCH_VIEW_PASSWORD") or "1234"
+        secret = None
+    return resolver_llave(secret, _os.environ.get("MATCH_VIEW_PASSWORD"))
 
 if not st.session_state.authenticated:
     st.subheader("🔒 Acceso al Panel de Análisis")
@@ -169,7 +173,7 @@ if not st.session_state.authenticated:
         pwd = st.text_input("Introduce la llave de acceso:", type="password")
         entrar = st.form_submit_button("Entrar", type="primary")
     if entrar:
-        if pwd == _llave_acceso():
+        if llave_correcta(pwd, _llave_acceso()):
             st.session_state.authenticated = True
             st.rerun()
         else:
