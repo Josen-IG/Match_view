@@ -49,6 +49,25 @@ class NormalizarEventoComponenteTests(unittest.TestCase):
         self.assertIsNone(evento["tiempo_video_s"])
         self.assertIsNone(evento["saque_s"])
 
+    def test_fuente_cronometro_no_guarda_tiempo_de_video(self):
+        # Aunque el frontend mandara tiempo de vídeo, con fuente
+        # cronómetro el marcador guarda solo el minuto del cronómetro.
+        evento = normalizar_evento_componente(
+            _marcar(fuente="cronometro", minuto="32:10"))
+        self.assertEqual(evento["fuente"], "cronometro")
+        self.assertEqual(evento["minuto"], "32:10")
+        self.assertIsNone(evento["tiempo_video_s"])
+
+    def test_fuente_video_y_sin_fuente(self):
+        self.assertEqual(
+            normalizar_evento_componente(_marcar(fuente="video"))["fuente"],
+            "video")
+        # Payloads de versiones anteriores sin fuente: se asume vídeo.
+        self.assertEqual(
+            normalizar_evento_componente(_marcar())["fuente"], "video")
+        with self.assertRaises(ValueError):
+            normalizar_evento_componente(_marcar(fuente="reloj"))
+
     def test_editar_lleva_reemplazar_id(self):
         evento = normalizar_evento_componente(_marcar(reemplazar_id=7))
         self.assertEqual(evento["reemplazar_id"], 7)

@@ -227,6 +227,9 @@ def partido_a_sesion(datos: dict):
     ``date_input`` y en los selectores.
     """
     dp = dict(datos.get("datos_partido") or {})
+    # Partidos guardados con la antigua ruta local de vídeo: el campo
+    # ya no se usa (el vídeo se selecciona en el navegador) y se ignora.
+    dp.pop("video_ruta", None)
     try:
         dp["fecha"] = datetime.strptime(str(dp.get("fecha")), "%Y-%m-%d").date()
     except (ValueError, TypeError):

@@ -194,6 +194,18 @@ class TestGuardadoLocal(unittest.TestCase):
             self.assertEqual(ruta, ruta2)
             self.assertEqual(len(manual_reports.cargar_partido(ruta)["eventos"]), 0)
 
+    def test_cargar_partido_antiguo_ignora_video_ruta(self):
+        # JSON de una versión con ruta local de vídeo: se carga igual
+        # y el campo desaparece de la sesión.
+        datos = {"datos_partido": {**datos_partido(),
+                                   "fecha": "2026-12-13",
+                                   "video_ruta": r"C:\Videos\partido.mp4"},
+                 "eventos": []}
+        dp, eventos, _ = manual_reports.partido_a_sesion(datos)
+        self.assertNotIn("video_ruta", dp)
+        self.assertEqual(dp["eq_local"], LOCAL)
+        self.assertEqual(eventos, [])
+
     def test_no_sobrescribir_otro_partido(self):
         with tempfile.TemporaryDirectory() as tmp:
             carpeta = Path(tmp) / "partidos"

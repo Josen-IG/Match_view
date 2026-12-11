@@ -249,6 +249,7 @@ def resumen_partido(marcadores: list[Marcador], equipos: list[str]) -> dict:
 # sola vez, porque el valor del componente persiste entre reruns.
 
 ACCIONES_COMPONENTE = {"marcar", "borrar", "deshacer"}
+FUENTES_MINUTO = {"video", "cronometro"}
 
 
 def _entero_no_negativo(valor, campo):
@@ -314,6 +315,16 @@ def normalizar_evento_componente(payload):
     evento["tiempo_video_s"] = (
         None if tiempo_video is None
         else _entero_no_negativo(tiempo_video, "tiempo_video_s"))
+    # Fuente del minuto: el selector vive en el HTML. Con "cronometro"
+    # el minuto es el del cronómetro en vivo y nunca se guarda tiempo
+    # de vídeo, aunque el frontend lo mandara. Sin fuente (payloads de
+    # versiones anteriores) se asume "video".
+    fuente = payload.get("fuente") or "video"
+    if fuente not in FUENTES_MINUTO:
+        raise ValueError(f"Fuente del minuto no válida: {fuente!r}")
+    evento["fuente"] = fuente
+    if fuente == "cronometro":
+        evento["tiempo_video_s"] = None
     saque = payload.get("saque_s")
     evento["saque_s"] = (
         None if saque is None else _entero_no_negativo(saque, "saque_s"))

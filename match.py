@@ -8,10 +8,6 @@ import shutil
 import time
 import os
 import subprocess
-import threading
-import re
-import mimetypes
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from html import escape as escape_html
 from manual_events import (crear_marcador, resumen_partido, TIPOS,
@@ -45,128 +41,6 @@ except Exception:  # noqa: BLE001
 # para marcar a mano (pantalla única "partido", vídeo + botonera);
 # todo marcador lo pone un usuario
 # y se valida con manual_events.py. Lo de YOLO queda solo en Game-view.
-
-# --- Servidor local del vídeo (auto-carga en la pantalla manual) ---
-# El navegador no puede abrir un vídeo local solo con su ruta, así que la
-# app sirve ese archivo por HTTP (hilo en segundo plano, con soporte de
-# rangos para poder buscar por el vídeo, y cabeceras CORS) y la pantalla
-# manual lo carga sola con su URL: al indicar la ruta, el vídeo ya
-# aparece en el reproductor, sin volver a elegirlo abajo. El selector
-# de archivos de la pantalla sigue como alternativa. El servidor vive en
-# un global de módulo (cada re-ejecución de Streamlit corre en el mismo
-# proceso) para no re-crearlo en cada rerun: mismo puerto, y solo cambia
-# el archivo servido cuando cambia la ruta del vídeo. Si el servidor no
-# se puede arrancar (p. ej. en un despliegue remoto), servir_video
-# devuelve "" y la pantalla cae al selector de archivos.
-_VIDEO_SERVE = {"server": None, "port": None, "path": None, "error": ""}
-
-
-class _VideoFileHandler(BaseHTTPRequestHandler):
-    def log_message(self, *args):  # silenciar el log del servidor
-        pass
-
-    def _send_cors(self):
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Range")
-        self.send_header("Access-Control-Expose-Headers",
-                         "Content-Range, Accept-Ranges, Content-Length")
-
-    def do_OPTIONS(self):
-        self.send_response(204)
-        self._send_cors()
-        self.send_header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS")
-        self.end_headers()
-
-    def do_HEAD(self):
-        self._serve(head_only=True)
-
-    def do_GET(self):
-        self._serve(head_only=False)
-
-    def _serve(self, head_only):
-        path = _VIDEO_SERVE.get("path")
-        if not path or not os.path.isfile(path):
-            self.send_response(404)
-            self._send_cors()
-            self.end_headers()
-            return
-        try:
-            size = os.path.getsize(path)
-        except OSError:
-            self.send_response(404)
-            self._send_cors()
-            self.end_headers()
-            return
-        start, end = 0, size - 1
-        rango = self.headers.get("Range")
-        if rango:
-            m = re.match(r"bytes=(\d*)-(\d*)", rango.strip())
-            if m:
-                if m.group(1):
-                    start = int(m.group(1))
-                if m.group(2):
-                    end = int(m.group(2))
-                end = min(end, size - 1)
-                if start > end:
-                    self.send_response(416)
-                    self.send_header("Content-Range", f"bytes */{size}")
-                    self._send_cors()
-                    self.end_headers()
-                    return
-        length = end - start + 1
-        ctype = mimetypes.guess_type(path)[0] or "video/mp4"
-        self.send_response(206 if rango else 200)
-        self.send_header("Content-Type", ctype)
-        self.send_header("Accept-Ranges", "bytes")
-        self.send_header("Content-Length", str(length))
-        if rango:
-            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
-        self._send_cors()
-        self.end_headers()
-        if head_only:
-            return
-        try:
-            with open(path, "rb") as f:
-                f.seek(start)
-                restante = length
-                while restante > 0:
-                    trozo = f.read(min(1024 * 1024, restante))
-                    if not trozo:
-                        break
-                    self.wfile.write(trozo)
-                    restante -= len(trozo)
-        except (BrokenPipeError, ConnectionResetError):
-            pass
-
-
-def servir_video(ruta):
-    """Sirve el vídeo local por HTTP y devuelve su URL, o "" si no se puede.
-    El servidor se crea una sola vez (mismo puerto); si cambia la ruta, solo
-    cambia el archivo servido y la URL sigue siendo la misma."""
-    ruta = str(ruta)
-    if not os.path.isfile(ruta):
-        return ""
-    # Sin playback_media (era del flujo YOLO): la versión es la fecha de
-    # modificación del archivo, para que el navegador no use un vídeo viejo.
-    version = int(os.path.getmtime(ruta))
-    srv = _VIDEO_SERVE.get("server")
-    if srv is not None and _VIDEO_SERVE.get("path") == ruta:
-        return f"http://127.0.0.1:{_VIDEO_SERVE['port']}/video.mp4?v={version}"
-    _VIDEO_SERVE["path"] = ruta
-    if srv is None:
-        try:
-            srv = ThreadingHTTPServer(("127.0.0.1", 0), _VideoFileHandler)
-            srv.daemon_threads = True
-            _VIDEO_SERVE["server"] = srv
-            _VIDEO_SERVE["port"] = srv.server_address[1]
-            _VIDEO_SERVE["error"] = ""
-            threading.Thread(target=srv.serve_forever, daemon=True).start()
-        except OSError as err:
-            _VIDEO_SERVE["server"] = None
-            _VIDEO_SERVE["error"] = str(err)
-            return ""
-    return f"http://127.0.0.1:{_VIDEO_SERVE['port']}/video.mp4?v={version}"
-
 
 st.set_page_config(page_title="Match View - Regional Preferente Navarra", layout="wide")
 
@@ -232,10 +106,6 @@ if "pagina" not in st.session_state:
     st.session_state.pagina = "alineaciones"  # "alineaciones", "partido", "final"
 if "eventos" not in st.session_state:
     st.session_state.eventos = []
-if "inicio_tiempo" not in st.session_state:
-    st.session_state.inicio_tiempo = None
-if "tiempo_acumulado" not in st.session_state:
-    st.session_state.tiempo_acumulado = 0
 if "zona_actual" not in st.session_state:
     st.session_state.zona_actual = "Z5 - Medio Centro"
 
@@ -269,7 +139,6 @@ if "datos_partido" not in st.session_state:
         "color_visitante": "#E53935",
         "form_local": "1-4-4-2",
         "form_visitante": "1-4-3-3",
-        "video_ruta": "",
         "xi_local": xi_loc_init,
         "sup_local": sup_loc_init,
         "xi_visitante": xi_vis_init,
@@ -312,11 +181,11 @@ st.markdown("""
 <style>
 :root { color-scheme: dark; }
 [data-testid="stAppViewContainer"] {
-    background: #0B1220;
+    background: #0B0E13;
     color: #E5EAF2;
 }
-[data-testid="stHeader"] { background: rgba(11,18,32,.94); }
-.block-container { max-width: 1560px; padding-top: 1.1rem; padding-bottom: 2.2rem; }
+[data-testid="stHeader"] { background: transparent; }
+.block-container { max-width: 1560px; padding-top: 2.4rem; padding-bottom: 1rem; }
 [data-testid="stMainBlockContainer"] h1,
 [data-testid="stMainBlockContainer"] h2,
 [data-testid="stMainBlockContainer"] h3 { letter-spacing: -.035em; }
@@ -326,7 +195,7 @@ st.markdown("""
     border-radius: 13px;
 }
 div[data-testid="stMetric"] {
-    background: #131F31; border: 1px solid #233650;
+    background: #12161F; border: 1px solid #22304A;
     border-radius: 12px; padding: 12px 16px;
 }
 [data-testid="stMetricLabel"] { color: #AFC1D6; }
@@ -335,16 +204,16 @@ div[data-testid="stDataFrame"], div[data-testid="stTable"] {
     border-radius: 10px; overflow: hidden;
 }
 div[data-testid="stExpander"] {
-    background: #121C2B; border: 1px solid #26354C;
+    background: #12161F; border: 1px solid #22304A;
     border-radius: 12px;
 }
 div.stButton > button { border-radius: 10px; font-weight: 600; }
-div.stButton > button[kind="primary"] { background: #2869DF; border-color: #2869DF; }
+div.stButton > button[kind="primary"] { background: #3D8BFF; border-color: #3D8BFF; }
 div[data-testid="stAlert"] { border-radius: 10px; }
 hr { border-color: #243145; }
 .mv-head {
     display:flex; align-items:center; justify-content:space-between;
-    flex-wrap:wrap; gap:12px; margin-bottom:10px;
+    flex-wrap:wrap; gap:12px; margin-bottom:10px; padding-right:190px;
 }
 .mv-logo { font-weight:800; letter-spacing:.11em; color:#F4F7FB; font-size:1.15rem; }
 .mv-logo i { color:#4E92FF; font-style:normal; }
@@ -845,7 +714,6 @@ if st.session_state.pagina == "alineaciones":
         if dp["descripcion"] not in jornadas_opciones:
             dp["descripcion"] = jornadas_opciones[0]
         dp["descripcion"] = c4.selectbox("Jornada", jornadas_opciones, index=jornadas_opciones.index(dp["descripcion"]))
-        dp["video_ruta"] = st.text_input("Vídeo del partido (ruta local, opcional)", dp.get("video_ruta", ""))
         
     with top_der:
         st.write("")
@@ -957,15 +825,15 @@ if st.session_state.pagina == "alineaciones":
 # vídeo se selecciona en el navegador (input file + URL.createObjectURL)
 # y se reproduce en streaming desde disco, sin subirlo al servidor
 # Streamlit ni cargarlo en memoria de Python: por eso soporta archivos
-# de más de 5 GB. La ruta local con el servidor HTTP de rangos sigue
-# como segunda vía y su URL se pasa al componente. Como el HTML sí lee
-# video.currentTime, el minuto de partido se calcula solo (tiempo de
-# vídeo menos saque) y ya no hay que escribir el MM:SS a mano.
-# El cronómetro en vivo sigue en la cabecera Streamlit de esta pantalla,
-# con el selector de fuente del minuto: si la fuente es «Cronómetro en
-# vivo», al marcar en la botonera HTML se guarda el minuto del
-# cronómetro y no se guarda tiempo de vídeo. Un solo registro unificado:
-# todo evento del componente se normaliza con
+# de más de 5 GB. Es la única vía de vídeo (la antigua ruta local con
+# servidor de rangos se retiró el 2026-12-11): si se cambia de pantalla
+# hay que volver a seleccionar el archivo. Cabina tipo análisis en el
+# HTML: vídeo en el centro, botonera agrupada a la derecha, registro a
+# la izquierda y línea de tiempo abajo, todo visible sin scroll en
+# escritorio. El cronómetro en vivo y el selector de fuente del minuto
+# (Vídeo/Cronómetro) viven dentro del HTML; con fuente cronómetro el
+# marcador guarda su minuto y no el tiempo de vídeo. Un solo registro
+# unificado: todo evento se normaliza con
 # manual_events.normalizar_evento_componente y se valida con
 # registrar_marcador antes de guardarse; nada se guarda solo desde JS.
 # Sin YOLO: nada se detecta solo.
@@ -974,8 +842,6 @@ elif st.session_state.pagina == "partido":
     equipos_partido = [dp["eq_local"], dp["eq_visitante"]]
     if "video_saque_s" not in st.session_state:
         st.session_state.video_saque_s = 0
-    if "fuente_minuto" not in st.session_state:
-        st.session_state.fuente_minuto = "Vídeo"
     if "partido_equipo" not in st.session_state:
         _eq_previo = st.session_state.get("equipo")
         st.session_state.partido_equipo = (
@@ -989,22 +855,6 @@ elif st.session_state.pagina == "partido":
             else "1ª Parte")
     if "partido_nonces" not in st.session_state:
         st.session_state.partido_nonces = []
-
-    def segundos_transcurridos():
-        transcurrido = st.session_state.tiempo_acumulado
-        if st.session_state.inicio_tiempo is not None:
-            transcurrido += int(time.time() - st.session_state.inicio_tiempo)
-        return transcurrido
-
-    def obtener_minuto():
-        transcurrido = segundos_transcurridos()
-        return f"{transcurrido // 60:02d}:{transcurrido % 60:02d}"
-
-    @st.fragment(run_every="1s")
-    def mostrar_reloj():
-        transcurrido = segundos_transcurridos()
-        st.metric("Tiempo", obtener_minuto())
-        st.progress(min(transcurrido / (90 * 60), 1.0), text="Progreso (90 min)")
 
     def _convocatoria(equipo):
         if equipo == dp["eq_local"]:
@@ -1045,70 +895,10 @@ elif st.session_state.pagina == "partido":
         else:
             st.success(_msg_flash)
 
-    # Cabecera Streamlit: volver, cronómetro en vivo, fuente del minuto
-    # y finalizar. Equipo, periodo, jugador, zona y botonera viven en el
-    # HTML de abajo.
-    col_volver, col_crono, col_fuente, col_finalizar = st.columns(
-        [1, 2, 1.8, 1.3])
-    with col_volver:
-        if st.button("⬅️ Alineaciones", use_container_width=True):
-            st.session_state.pagina = "alineaciones"
-            st.rerun()
-    with col_crono:
-        c1, c2, c3 = st.columns(3)
-        if c1.button("▶️", use_container_width=True, help="Iniciar"):
-            if st.session_state.inicio_tiempo is None:
-                st.session_state.inicio_tiempo = time.time()
-        if c2.button("⏸️", use_container_width=True, help="Pausar"):
-            if st.session_state.inicio_tiempo is not None:
-                st.session_state.tiempo_acumulado += int(
-                    time.time() - st.session_state.inicio_tiempo)
-                st.session_state.inicio_tiempo = None
-        if c3.button("⏹️", use_container_width=True, help="Parar"):
-            st.session_state.inicio_tiempo = None
-            st.session_state.tiempo_acumulado = 0
-        mostrar_reloj()
-    with col_fuente:
-        fuente_minuto = st.radio(
-            "Fuente del minuto al marcar",
-            ["Vídeo", "Cronómetro en vivo"], horizontal=True,
-            key="fuente_minuto",
-            help="Vídeo: se guarda el minuto de partido calculado en la "
-                 "pantalla HTML y el tiempo de vídeo. Cronómetro en vivo: "
-                 "al pulsar la botonera HTML se guarda el minuto del "
-                 "cronómetro de arriba y no se guarda tiempo de vídeo.")
-    with col_finalizar:
-        st.write("")
-        if st.button("🏁 Finalizar Partido", type="primary",
-                     use_container_width=True):
-            st.session_state.pagina = "final"
-            st.rerun()
-
-    # Segunda vía de vídeo: ruta local servida con rangos. La vía
-    # principal para archivos grandes es seleccionar el archivo en la
-    # pantalla HTML, sin subirlo al servidor.
-    ruta_video = st.text_input(
-        "Ruta local del vídeo (opcional, segunda vía)",
-        value=st.session_state.get("video_ruta_texto", dp.get("video_ruta", "")),
-        placeholder=r"C:\Videos\partido.mp4",
-        key="video_ruta_texto",
-        help="Si indicas una ruta de este equipo, la app sirve ese archivo "
-             "en local con rangos y la pantalla HTML lo reproduce. Para "
-             "vídeos de más de 5 GB, selecciona el archivo en la pantalla "
-             "HTML: se reproduce desde tu disco sin subirlo al servidor.")
-    if ruta_video is not None:
-        dp["video_ruta"] = ruta_video.strip()
-    _url_video_local = ""
-    if ruta_video and ruta_video.strip():
-        if os.path.isfile(ruta_video.strip()):
-            _url_video_local = servir_video(ruta_video.strip())
-            if not _url_video_local:
-                st.warning("No se pudo servir el vídeo en local. "
-                           "Selecciona el archivo en la pantalla HTML.")
-        else:
-            st.warning("Esa ruta no es un archivo de vídeo existente en "
-                       "este equipo. Selecciona el archivo en la "
-                       "pantalla HTML.")
+    # Sin cabecera Streamlit en esta pantalla: la navegación superior
+    # (Configurar/Partido/Resultados) ya lleva a cada sitio —«Finalizar
+    # Partido» duplicaba Resultados y también se retiró— y todo lo demás
+    # (vídeo, cronómetro, fuente del minuto, botonera) vive en el HTML.
 
     _convocatorias = {}
     for _eq in equipos_partido:
@@ -1145,11 +935,10 @@ elif st.session_state.pagina == "partido":
         periodo=st.session_state.partido_periodo,
         zona=st.session_state.zona_actual,
         saque_s=int(st.session_state.video_saque_s or 0),
-        video_url=_url_video_local,
         marcadores=_marcadores_html,
         key="partido_html",
         default=None,
-        height=1240,
+        height=872,
     )
 
     # Procesar el evento del componente una sola vez (nonce): el valor
@@ -1168,12 +957,12 @@ elif st.session_state.pagina == "partido":
                     "warning", f"Marcador no válido: {err}")
                 st.rerun()
             if _evento["accion"] == "marcar":
-                if fuente_minuto == "Vídeo":
-                    _minuto = _evento["minuto"]
-                    _tiempo_video_s = _evento["tiempo_video_s"]
-                else:
-                    _minuto = obtener_minuto()
-                    _tiempo_video_s = None
+                # El minuto y el tiempo de vídeo ya vienen resueltos
+                # del HTML según la fuente elegida allí (con cronómetro,
+                # tiempo_video_s llega a None y se fuerza en la
+                # normalización).
+                _minuto = _evento["minuto"]
+                _tiempo_video_s = _evento["tiempo_video_s"]
                 _ok, _mensaje = registrar_marcador(
                     dp, _evento["tipo"], minuto=_minuto,
                     periodo=_evento["periodo"], equipo=_evento["equipo"],

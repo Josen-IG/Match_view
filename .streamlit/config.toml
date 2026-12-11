@@ -1,0 +1,11 @@
+# Tema oscuro de Match_view, coherente con la cabina HTML de Partido
+# (partido_html/index.html) y con el azul/blanco de @josen.analyst.
+# Sin esto, Streamlit usa su tema claro por defecto y los widgets
+# salen blancos sobre el fondo oscuro inyectado por CSS.
+[theme]
+base = "dark"
+primaryColor = "#3D8BFF"
+backgroundColor = "#0B0E13"
+secondaryBackgroundColor = "#12161F"
+textColor = "#EEF1F6"
+font = "sans serif"

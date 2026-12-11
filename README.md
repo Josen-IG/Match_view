@@ -51,31 +51,40 @@ con `URL.createObjectURL(file)`, en streaming, sin cargarlo entero en
 memoria de Python. Por eso soporta archivos de más de 5 GB sin límite
 práctico de tamaño: el límite es tu disco y que el navegador pueda
 reproducir el códec (MP4/H.264, MOV y WebM suelen funcionar; algunos
-MKV/AVI no, según el códec). Como segunda vía sigue la ruta local: si
-indicas la ruta del archivo en este equipo, la app lo sirve en local
-con rangos HTTP y la pantalla HTML lo reproduce desde esa URL.
+MKV/AVI no, según el códec). Es la única vía de vídeo: la antigua
+ruta local con servidor de rangos se retiró el 2026-12-11 porque
+duplicaba el botón «Seleccionar vídeo».
+
+La pantalla es una cabina de análisis pensada para no hacer scroll
+en escritorio: registro de marcadores y marcador a la izquierda,
+vídeo grande en el centro con sus controles debajo, panel de
+herramientas a la derecha (equipo y periodo, jugadores por dorsal,
+campo en miniatura con las zonas Z1 a Z9 clicables y la botonera de
+los 14 tipos agrupada por categorías con color propio: ataque,
+defensa y posesión, disciplina, cambios y pase) y línea de tiempo
+abajo, con un carril por equipo, marcas cada 10 minutos, cada
+marcador en su minuto y línea de reproducción; clic en un carril
+para saltar en el vídeo y clic en una marca para ir a ese marcador.
+En móvil se apila y hace scroll.
 
 Como el HTML sí lee el tiempo del reproductor, el minuto de partido
 se calcula solo (tiempo de vídeo − saque) y ya no hay que escribir el
-MM:SS a mano; el campo sigue siendo corregible. Debajo del vídeo van
-los controles −5/−1/+1/+5 segundos, el banquillo, equipo, periodo,
-jugador de la alineación, zona Z1 a Z9, nota opcional y la botonera
-de los 14 tipos. La sustitución y el pase piden un segundo jugador
-(el que entra y el receptor). La lista cronológica de marcadores
-permite «Ir a» el tiempo de vídeo de un marcador, editarlo (carga sus
-valores y se guardan los cambios pulsando el botón del tipo),
-borrarlo y deshacer el último.
+MM:SS a mano; el campo sigue siendo corregible. La sustitución y el
+pase piden un segundo jugador (el que entra y el receptor). El
+registro permite «Ir a» el tiempo de vídeo de un marcador, editarlo
+(carga sus valores y se guardan los cambios pulsando el botón del
+tipo), borrarlo y deshacer el último.
 
-El cronómetro en vivo sigue en la cabecera de la pantalla Partido,
-con el selector **Fuente del minuto al marcar** (Vídeo por defecto, o
-Cronómetro en vivo): desde vídeo se guardan el minuto de partido y el
-tiempo de vídeo; desde el cronómetro se guarda su minuto y no se
-guarda tiempo de vídeo, aunque pulses la botonera HTML.
+El cronómetro en vivo y el selector de fuente del minuto
+(🎥 Vídeo / ⏱️ Cronómetro) viven dentro de la propia pantalla HTML,
+bajo el reproductor: desde vídeo se guardan el minuto de partido y
+el tiempo de vídeo; desde el cronómetro se guarda su minuto y no se
+guarda tiempo de vídeo, así que se puede marcar en vivo sin vídeo.
 
 Limitación honesta: si seleccionas el archivo en la pantalla HTML y
 cambias de pantalla, al volver hay que seleccionarlo otra vez (el
-navegador no conserva el archivo entre pantallas). Con la ruta local
-no pasa eso. Nada se detecta solo en ningún caso.
+navegador no conserva el archivo entre pantallas y ya no hay segunda
+vía por ruta local). Nada se detecta solo en ningún caso.
 
 ### 14 tipos de marcador
 
@@ -120,22 +129,23 @@ Exportación desde `manual_reports.py`:
 
 | Archivo | Qué es |
 | --- | --- |
-| `match.py` | Aplicación Streamlit manual (1.411 líneas) |
-| `partido_html/index.html` | Pantalla Partido en HTML: vídeo local sin subida (>5 GB), botonera y lista de marcadores |
+| `match.py` | Aplicación Streamlit manual (1.200 líneas) |
+| `partido_html/index.html` | Cabina Partido en HTML: vídeo local sin subida (>5 GB), botonera agrupada, registro y línea de tiempo |
 | `manual_events.py` | Marcadores: 14 tipos, validación, zonas Z1–Z9 |
 | `manual_reports.py` | Exportación CSV/JSON/Excel/PDF y guardado en `partidos/` |
 | `tests/test_manual_events.py` | 15 tests |
-| `tests/test_manual_reports.py` | 18 tests |
-| `tests/test_partido_componente.py` | 13 tests de los eventos del componente HTML |
+| `tests/test_manual_reports.py` | 19 tests |
+| `tests/test_partido_componente.py` | 15 tests de los eventos del componente HTML |
 | `Plantillas preferente.xlsx` | Plantillas de los 16 equipos de Preferente |
 | `partidos/` | Partidos guardados, un JSON por partido |
 
-Verificación de la pantalla Partido en HTML (2026-12-11, solo en
-local): `compileall` sin errores, **46 tests, todos OK (2 saltados)**,
-sintaxis JS comprobada con Node y AppTest con Streamlit 1.68.0 sin
-excepciones en las 3 pantallas. No se probó todavía con un vídeo real
-de más de 5 GB en el navegador: eso queda para probarlo en local con
-un partido grande de verdad.
+Verificación de la cabina Partido (2026-12-11, solo en local):
+`compileall` sin errores, **49 tests, todos OK (2 saltados)**,
+sintaxis JS comprobada con Node, AppTest con Streamlit 1.68.0 sin
+excepciones en las 3 pantallas y capturas de escritorio y móvil con
+datos de demostración. No se probó todavía con un vídeo real de más
+de 5 GB en el navegador: eso queda para probarlo en local con un
+partido grande de verdad.
 
 ## Limpieza YOLO, hecha
 
