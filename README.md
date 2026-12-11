@@ -26,8 +26,8 @@ py -m streamlit run match.py
 `Plantillas preferente.xlsx` (alineaciones de los 16 equipos).
 Sin él, la app no arranca.
 
-La app tiene 4 pantallas: prepartido (alineaciones), partido en vivo,
-vídeo manual y resultados postpartido.
+La app tiene 3 pantallas: Configurar (alineaciones), Partido
+(vídeo + botonera en una sola pantalla) y Resultados postpartido.
 
 ## Acceso
 
@@ -37,19 +37,30 @@ La pantalla de acceso pide una llave. Se lee de la variable de entorno
 
 ## Cómo se marca un partido
 
-Hay dos formas de marcar, con el mismo registro unificado, validado
-por `manual_events.py`:
+Todo se marca en la pantalla única **Partido**, con el mismo registro
+unificado, validado por `manual_events.py`. Arriba va el vídeo (ruta
+local o subida de archivo, reproducido con `st.video()`), con su
+tiempo MM:SS, botones de −5/−1/+1/+5 segundos, el minuto de saque en
+el vídeo y el minuto de partido calculado (tiempo de vídeo − saque),
+corregible a mano. Debajo, la botonera de los 14 tipos con equipo,
+periodo, jugador de la alineación, zona Z1 a Z9 y nota opcional. La
+sustitución y el pase piden un segundo jugador (el que entra y el
+receptor).
 
-1. **En vivo**, durante el partido, con cronómetro y mapa de zonas
-   Z1 a Z9.
-2. **Sobre vídeo**, después del partido: se reproduce el vídeo, se
-   pausa en la jugada y se marca sobre su tiempo.
+El cronómetro en vivo sigue en la misma pantalla. Un selector,
+**Fuente del minuto al marcar** (Vídeo por defecto, o Cronómetro en
+vivo), dice de dónde sale el minuto de cada marcador: desde vídeo se
+guardan el minuto de partido y el tiempo de vídeo; desde el
+cronómetro se guarda su minuto y no se guarda tiempo de vídeo. La
+lista cronológica de marcadores, al final de la pantalla, permite
+«Ir a» el tiempo de vídeo de un marcador, editarlo (carga sus valores
+y se guardan los cambios pulsando el botón del tipo), borrarlo y
+deshacer el último.
 
-En la pantalla de vídeo, `st.video()` no devuelve a Python el tiempo
-de reproducción, así que el tiempo se escribe a mano en MM:SS, con
-botones de −5/−1/+1/+5 segundos. Se indica también el minuto de saque
-en el vídeo y la app calcula el minuto de partido, que se puede
-corregir a mano.
+`st.video()` no devuelve a Python el tiempo de reproducción, así que
+el tiempo se escribe a mano en MM:SS: se pausa el vídeo en la jugada,
+se lee el tiempo que muestra el reproductor y se anota. Esa
+limitación se dice en la propia pantalla.
 
 ### 14 tipos de marcador
 
@@ -94,7 +105,7 @@ Exportación desde `manual_reports.py`:
 
 | Archivo | Qué es |
 | --- | --- |
-| `match.py` | Aplicación Streamlit manual (1.622 líneas) |
+| `match.py` | Aplicación Streamlit manual (1.646 líneas) |
 | `manual_events.py` | Marcadores: 14 tipos, validación, zonas Z1–Z9 |
 | `manual_reports.py` | Exportación CSV/JSON/Excel/PDF y guardado en `partidos/` |
 | `tests/test_manual_events.py` | 15 tests |
@@ -102,10 +113,11 @@ Exportación desde `manual_reports.py`:
 | `Plantillas preferente.xlsx` | Plantillas de los 16 equipos de Preferente |
 | `partidos/` | Partidos guardados, un JSON por partido |
 
-Verificación de la versión manual: `compileall` sin errores,
-**33 tests, todos OK (2 saltados)** por falta de XlsxWriter y
-reportlab en esa máquina, y Streamlit 1.68.0 arranca con HTTP 200
-con las 4 pantallas renderizando.
+Verificación de la pantalla única (2026-12-11, solo en local):
+`compileall` sin errores, **33 tests, todos OK (2 saltados)** y
+AppTest con Streamlit 1.68.0 sin excepciones en las 3 pantallas,
+marcando desde vídeo y desde cronómetro, editando, borrando y
+deshaciendo.
 
 ## Limpieza YOLO, pendiente
 

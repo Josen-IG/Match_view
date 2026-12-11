@@ -40,7 +40,8 @@ except Exception:  # noqa: BLE001
 
 # VERSIÓN MANUAL (sin YOLO, decisión de Josenrique 2026-12-10): no hay
 # análisis de vídeo, ni tracking, ni modelos. El vídeo solo se reproduce
-# para marcar a mano (pantalla "video"); todo marcador lo pone un usuario
+# para marcar a mano (pantalla única "partido", vídeo + botonera);
+# todo marcador lo pone un usuario
 # y se valida con manual_events.py. Lo de YOLO queda solo en Game-view.
 
 # --- Servidor local del vídeo (auto-carga en la pantalla manual) ---
@@ -215,7 +216,7 @@ POSICIONES = ["POR", "DEF", "MED", "DEL"]
 if "authenticated" not in st.session_state:
     st.session_state.authenticated = False
 if "pagina" not in st.session_state:
-    st.session_state.pagina = "alineaciones"  # "alineaciones", "partido", "final", "video"
+    st.session_state.pagina = "alineaciones"  # "alineaciones", "partido", "final"
 if "eventos" not in st.session_state:
     st.session_state.eventos = []
 if "inicio_tiempo" not in st.session_state:
@@ -343,6 +344,11 @@ hr { border-color: #243145; }
 </style>
 """, unsafe_allow_html=True)
 
+if st.session_state.pagina == "video":
+    # Pantalla Vídeo fusionada en Partido (2026-12-11): una sesión
+    # heredada que apunte a la antigua pantalla de vídeo cae en la única.
+    st.session_state.pagina = "partido"
+
 _match_header = st.session_state.datos_partido
 st.markdown(
     '<div class="mv-head"><div><div class="mv-logo">MATCH <i>VIEW</i></div>'
@@ -355,7 +361,6 @@ st.markdown(
 _nav_options = [
     ("alineaciones", "Configurar"),
     ("partido", "Partido"),
-    ("video", "Vídeo"),
     ("final", "Resultados"),
 ]
 _nav_columns = st.columns(len(_nav_options), gap="small")
@@ -384,7 +389,7 @@ def registrar_marcador(dp, tipo, minuto, periodo, equipo, zona=None,
                        tiempo_video_s=None, reemplazar_id=None):
     """Valida un marcador con manual_events.crear_marcador y lo añade a
     st.session_state.eventos (o sustituye el de reemplazar_id, al editar
-    desde vídeo). Devuelve (ok, mensaje). El dict guardado es el histórico
+    desde la lista de la pantalla Partido). Devuelve (ok, mensaje). El dict guardado es el histórico
     de la app (Temporada/Competicion/Fecha/Descripcion/Periodo/Minuto/
     Equipo/Zona/Evento/Detalle/Jugador/Receptor) más Minuto_s,
     Tiempo_video_s, Nota y Origen, para que el CSV de Power BI no cambie.
@@ -470,9 +475,11 @@ def _mmss(segundos):
     return f"{segundos // 60:02d}:{segundos % 60:02d}"
 
 
-@st.cache_resource(show_spinner=False, max_entries=2)
 def _mostrar_figura_streamlit(fig):
-    """Render PNG pequeño y no mantener copias grandes de Matplotlib."""
+    """Render PNG pequeño y no mantener copias grandes de Matplotlib.
+    Sin @st.cache_resource: una Figure no es hasheable (la pantalla de
+    Resultados caía con eventos) y cachear impediría redibujar la
+    figura nueva en cada rerun."""
     buffer = io.BytesIO()
     try:
         fig.savefig(buffer, format="png", dpi=80, bbox_inches="tight")
@@ -931,9 +938,40 @@ if st.session_state.pagina == "alineaciones":
         renderizar_convocatoria(dp["eq_visitante"], dp["xi_visitante"], dp["sup_visitante"], "v")
 
 
-# --- 5. PANTALLA 2: MENÚ DE JUEGO (PARTIDO) ---
+# --- 5. PANTALLA 2: PARTIDO (vídeo + botonera, pantalla única) ---
+# Fusión Partido+Vídeo (decisión de Josenrique, 2026-12-11): el usuario
+# sube/indica el vídeo arriba, lo reproduce y etiqueta a mano con la
+# botonera de los 14 tipos, sin salir de esta pantalla. El cronómetro en
+# vivo sigue aquí; un selector dice de dónde sale el minuto de cada
+# marcador (vídeo por defecto, o cronómetro) y hay un solo registro
+# unificado (registrar_marcador). tiempo_video_s solo se guarda cuando
+# se marca desde el vídeo. Sin YOLO: nada se detecta solo.
+# Limitación honesta: st.video() NO devuelve el tiempo de reproducción
+# a Python, así que el usuario pausa, lee el MM:SS del reproductor y lo
+# escribe (o lo ajusta con -5/-1/+1/+5 s). El minuto de partido se
+# calcula como tiempo de vídeo menos saque y se puede corregir a mano.
 elif st.session_state.pagina == "partido":
     dp = st.session_state.datos_partido
+    equipos_partido = [dp["eq_local"], dp["eq_visitante"]]
+    if "video_tiempo_s" not in st.session_state:
+        st.session_state.video_tiempo_s = 0
+    if "video_saque_s" not in st.session_state:
+        st.session_state.video_saque_s = 0
+    if "video_editando" not in st.session_state:
+        st.session_state.video_editando = None
+    if "fuente_minuto" not in st.session_state:
+        st.session_state.fuente_minuto = "Vídeo"
+    if "partido_equipo" not in st.session_state:
+        _eq_previo = st.session_state.get("equipo")
+        st.session_state.partido_equipo = (
+            _eq_previo if _eq_previo in equipos_partido else dp["eq_local"])
+    if st.session_state.partido_equipo not in equipos_partido:
+        st.session_state.partido_equipo = dp["eq_local"]
+    if "partido_periodo" not in st.session_state:
+        _per_previo = st.session_state.get("periodo")
+        st.session_state.partido_periodo = (
+            _per_previo if _per_previo in ("1ª Parte", "2ª Parte")
+            else "1ª Parte")
 
     def segundos_transcurridos():
         transcurrido = st.session_state.tiempo_acumulado
@@ -951,24 +989,139 @@ elif st.session_state.pagina == "partido":
         st.metric("Tiempo", obtener_minuto())
         st.progress(min(transcurrido / (90 * 60), 1.0), text="Progreso (90 min)")
 
-    def registrar_evento(tipo, jugador="", receptor="", detalle=None, nota="",
-                         tiempo_video_s=None, minuto=None, periodo=None):
-        """En vivo: registra un marcador manual validado (mismo esquema
-        que en vídeo, mismo manual_events.crear_marcador). El minuto es
-        el del cronómetro salvo que se pase otro."""
-        ok, mensaje = registrar_marcador(
-            dp, tipo, minuto=minuto or obtener_minuto(),
-            periodo=periodo or st.session_state.get("periodo", "1ª Parte"),
-            equipo=st.session_state.get("equipo", dp["eq_local"]),
-            zona=st.session_state.zona_actual,
-            jugador=jugador or None, jugador_2=receptor or None,
-            detalle=detalle, nota=nota, tiempo_video_s=tiempo_video_s)
-        if ok:
-            st.success(mensaje)
+    def _convocatoria(equipo):
+        if equipo == dp["eq_local"]:
+            xi, sup = dp["xi_local"], dp["sup_local"]
         else:
-            st.warning(mensaje)
+            xi, sup = dp["xi_visitante"], dp["sup_visitante"]
+        xi_txt = [f"#{j['dorsal']} {j['nombre']}" for j in xi]
+        sup_txt = [f"#{j['dorsal']} {j['nombre']}" for j in sup]
+        return xi_txt, sup_txt
 
-    # Barra superior de control
+    def _orden_minuto(ev):
+        """Segundos para ordenar la lista: Minuto_s si existe, si no el Minuto."""
+        _s = ev.get("Minuto_s")
+        if _s is not None:
+            try:
+                return int(_s)
+            except (TypeError, ValueError):
+                pass
+        try:
+            from manual_events import mmss_a_segundos as _a_s
+            return _a_s(str(ev.get("Minuto") or "00:00"))
+        except ValueError:
+            return 0
+
+    # --- Callbacks: modifican el estado de widgets antes del rerun ---
+    def _recalcular_minuto_partido():
+        st.session_state["video_minuto_partido"] = _mmss(max(
+            0, st.session_state.video_tiempo_s
+            - st.session_state.video_saque_s))
+
+    def _sync_tiempo_video():
+        try:
+            from manual_events import mmss_a_segundos as _a_s
+            st.session_state.video_tiempo_s = _a_s(
+                st.session_state.get("video_tiempo_mmss") or "00:00")
+        except ValueError:
+            return
+        _recalcular_minuto_partido()
+
+    def _sync_saque():
+        try:
+            from manual_events import mmss_a_segundos as _a_s
+            st.session_state.video_saque_s = _a_s(
+                st.session_state.get("video_saque_mmss") or "00:00")
+        except ValueError:
+            return
+        _recalcular_minuto_partido()
+
+    def _ajustar_tiempo_video(delta):
+        _sync_tiempo_video()
+        _nuevo = max(0, st.session_state.video_tiempo_s + delta)
+        st.session_state.video_tiempo_s = _nuevo
+        st.session_state["video_tiempo_mmss"] = _mmss(_nuevo)
+        _recalcular_minuto_partido()
+
+    def _ir_a_marcador(ev):
+        _tvid = ev.get("Tiempo_video_s")
+        if not isinstance(_tvid, (int, float)):
+            return
+        st.session_state.video_tiempo_s = int(_tvid)
+        st.session_state["video_tiempo_mmss"] = _mmss(int(_tvid))
+        st.session_state["video_minuto_partido"] = ev.get("Minuto") or _mmss(
+            max(0, int(_tvid) - st.session_state.video_saque_s))
+        st.session_state.fuente_minuto = "Vídeo"
+
+    def _editar_marcador(ev):
+        _id = int(ev.get("ID") or 0)
+        st.session_state.video_editando = _id
+        _equipo = ev.get("Equipo")
+        if _equipo not in equipos_partido:
+            _equipo = dp["eq_local"]
+        st.session_state.partido_equipo = _equipo
+        if ev.get("Periodo") in ("1ª Parte", "2ª Parte"):
+            st.session_state.partido_periodo = ev["Periodo"]
+        if ev.get("Zona"):
+            st.session_state.zona_actual = ev["Zona"]
+        st.session_state["partido_nota"] = ev.get("Nota") or ""
+        _tvid = ev.get("Tiempo_video_s")
+        _tvid_ok = isinstance(_tvid, (int, float))
+        st.session_state.video_tiempo_s = int(_tvid) if _tvid_ok else 0
+        st.session_state["video_tiempo_mmss"] = _mmss(
+            int(_tvid) if _tvid_ok else 0)
+        st.session_state["video_minuto_partido"] = ev.get("Minuto") or "00:00"
+        # La fuente se carga como se marcó: con tiempo de vídeo, Vídeo;
+        # sin él (en vivo), Cronómetro. El minuto original queda en el
+        # campo de minuto de partido por si se cambia la fuente a Vídeo.
+        st.session_state.fuente_minuto = (
+            "Vídeo" if _tvid_ok else "Cronómetro en vivo")
+        _xi_txt, _sup_txt = _convocatoria(_equipo)
+        _jugadores = _xi_txt + _sup_txt
+        _jugador = ev.get("Jugador") or None
+        st.session_state[f"accion_jugador_{_equipo}"] = (
+            _jugador if _jugador in _jugadores else "— Sin jugador —")
+        if _jugador and _jugador not in _jugadores:
+            st.session_state["_flash_partido"] = (
+                "warning",
+                f"El jugador original ({_jugador}) ya no está en la "
+                "convocatoria: elige otro antes de guardar los cambios.")
+        _receptor = ev.get("Receptor") or None
+        if _jugador in _jugadores:
+            st.session_state[f"sust_sale_{_equipo}"] = _jugador
+            st.session_state[f"pase_pasador_{_equipo}"] = _jugador
+        if _receptor in _sup_txt:
+            st.session_state[f"sust_entra_{_equipo}"] = _receptor
+        if _receptor in _jugadores:
+            st.session_state[f"pase_receptor_{_equipo}"] = _receptor
+        if ev.get("Detalle") in ("Completado", "Fallido"):
+            st.session_state["pase_resultado"] = ev["Detalle"]
+
+    def _borrar_marcador(id_borrar):
+        st.session_state.eventos = [
+            e for e in st.session_state.eventos
+            if int(e.get("ID") or 0) != int(id_borrar)]
+        if st.session_state.video_editando == int(id_borrar):
+            st.session_state.video_editando = None
+
+    def _deshacer_ultimo():
+        if st.session_state.eventos:
+            _ultimo = st.session_state.eventos.pop()
+            if st.session_state.video_editando == int(_ultimo.get("ID") or 0):
+                st.session_state.video_editando = None
+
+    def _cancelar_edicion():
+        st.session_state.video_editando = None
+
+    _flash = st.session_state.pop("_flash_partido", None)
+    if _flash:
+        _tipo_flash, _msg_flash = _flash
+        if _tipo_flash == "warning":
+            st.warning(_msg_flash)
+        else:
+            st.success(_msg_flash)
+
+    # Barra superior de control: cronómetro en vivo, periodo y equipo.
     col_volver, col_crono, col_periodo, col_equipo, col_finalizar = st.columns([1, 2, 1.2, 2, 1.3])
     with col_volver:
         if st.button("⬅️ Alineaciones", use_container_width=True):
@@ -990,20 +1143,167 @@ elif st.session_state.pagina == "partido":
         mostrar_reloj()
 
     with col_periodo:
-        st.session_state.periodo = st.selectbox("Periodo", ["1ª Parte", "2ª Parte"])
+        st.session_state.periodo = st.selectbox(
+            "Periodo", ["1ª Parte", "2ª Parte"], key="partido_periodo")
 
     with col_equipo:
-        st.session_state.equipo = st.radio("Equipo:", [dp["eq_local"], dp["eq_visitante"]], horizontal=True)
+        st.session_state.equipo = st.radio(
+            "Equipo:", equipos_partido, horizontal=True, key="partido_equipo")
 
     with col_finalizar:
         st.write("")
         if st.button("🏁 Finalizar Partido", type="primary", use_container_width=True):
             st.session_state.pagina = "final"
             st.rerun()
+
+    st.divider()
+
+    # --- Vídeo arriba: ruta local (servidor local con rangos) o subida ---
+    st.markdown("##### 🎥 Vídeo del partido")
+    st.caption("El vídeo es solo referencia: se reproduce para ver la jugada y marcar sobre su tiempo. Nada se detecta solo.")
+    st.info("⏱️ Cómo marcar sobre vídeo: pausa el vídeo en la jugada, lee el tiempo MM:SS que muestra el reproductor y escríbelo abajo (o ajústalo con −5/−1/+1/+5 s). `st.video()` no devuelve el tiempo de reproducción a Python, así que Streamlit no puede leer solo el segundo del reproductor.")
+    col_ruta, col_subida = st.columns([2, 1])
+    with col_ruta:
+        ruta_video = st.text_input(
+            "Ruta local del vídeo",
+            value=st.session_state.get("video_ruta_texto", dp.get("video_ruta", "")),
+            placeholder=r"C:\Videos\partido.mp4",
+            key="video_ruta_texto")
+    with col_subida:
+        video_subido = st.file_uploader(
+            "O sube el vídeo", type=["mp4", "mov", "mkv", "webm"],
+            key="video_subido")
+    if ruta_video is not None:
+        dp["video_ruta"] = ruta_video.strip()
+    if video_subido is not None:
+        st.video(video_subido)
+        st.caption(f"Vídeo subido: {video_subido.name}")
+    elif ruta_video and ruta_video.strip() and os.path.isfile(ruta_video.strip()):
+        url_video = servir_video(ruta_video.strip())
+        if url_video:
+            st.video(url_video)
+        else:
+            st.warning("No se pudo servir el vídeo en local. Prueba a subirlo con el selector de archivos.")
+    elif ruta_video and ruta_video.strip():
+        st.warning("Esa ruta no es un archivo de vídeo existente en este equipo.")
+    else:
+        st.info("Indica la ruta local del vídeo o súbelo para reproducirlo aquí. Sin vídeo también puedes marcar en vivo con el cronómetro.")
+
+    # --- Tiempo de vídeo, saque y minuto de partido calculado ---
+    st.markdown("##### ⏱️ Tiempo de vídeo y minuto de partido")
+    c_t1, c_t2, c_t3, c_t4, c_t5 = st.columns([1.4, 0.6, 0.6, 0.6, 0.6])
+    with c_t1:
+        tiempo_mmss = st.text_input(
+            "Tiempo de vídeo (MM:SS que ves al pausar)",
+            value=_mmss(st.session_state.video_tiempo_s),
+            key="video_tiempo_mmss", on_change=_sync_tiempo_video)
+    for _etiqueta, _delta, _col in (("−5 s", -5, c_t2), ("−1 s", -1, c_t3),
+                                    ("+1 s", +1, c_t4), ("+5 s", +5, c_t5)):
+        with _col:
+            st.write("")
+            st.button(_etiqueta, key=f"video_ajuste_{_delta}",
+                      use_container_width=True,
+                      on_click=_ajustar_tiempo_video, args=(_delta,))
+    c_s1, c_s2, c_s3 = st.columns([1.4, 1.4, 2])
+    with c_s1:
+        saque_mmss = st.text_input(
+            "Saque en el vídeo (MM:SS)",
+            value=_mmss(st.session_state.video_saque_s),
+            key="video_saque_mmss", on_change=_sync_saque,
+            help="Minuto del archivo de vídeo donde empieza el partido. El minuto de partido se calcula como tiempo de vídeo menos saque.")
+    _minuto_calculado = max(
+        0, st.session_state.video_tiempo_s - st.session_state.video_saque_s)
+    with c_s2:
+        minuto_partido = st.text_input(
+            "Minuto de partido (MM:SS)",
+            value=_mmss(_minuto_calculado),
+            key="video_minuto_partido",
+            help="Calculado como tiempo de vídeo − saque. Si el vídeo no cuadra, corrígelo a mano: es el minuto que se guarda al marcar desde vídeo.")
+    with c_s3:
         st.write("")
-        if st.button("🎥 Vídeo", use_container_width=True):
-            st.session_state.pagina = "video"
+        st.caption(f"Minuto de partido calculado: {_mmss(_minuto_calculado)} "
+                   "(tiempo de vídeo − saque). Corrige el campo de la "
+                   "izquierda si no cuadra.")
+
+    # --- Fuente del minuto y nota: qué minuto usa cada marcador ---
+    if st.session_state.pop("_limpiar_nota_partido", False):
+        st.session_state["partido_nota"] = ""
+    col_fuente, col_nota = st.columns([1.4, 2])
+    with col_fuente:
+        fuente_minuto = st.radio(
+            "Fuente del minuto al marcar",
+            ["Vídeo", "Cronómetro en vivo"], horizontal=True,
+            key="fuente_minuto",
+            help="Vídeo: se guarda el minuto de partido de arriba y el tiempo de vídeo. Cronómetro en vivo: se guarda el minuto del cronómetro y no se guarda tiempo de vídeo.")
+    with col_nota:
+        nota_partido = st.text_input(
+            "Nota (opcional, máx. 280 caracteres)",
+            key="partido_nota", max_chars=280)
+    if fuente_minuto == "Vídeo":
+        st.caption(f"Al pulsar la botonera se guardará el minuto de partido **{minuto_partido}** y el tiempo de vídeo **{tiempo_mmss}**.")
+    else:
+        st.caption(f"Al pulsar la botonera se guardará el minuto del cronómetro en vivo (**{obtener_minuto()}** ahora) y **no** se guardará tiempo de vídeo.")
+
+    def registrar_evento(tipo, jugador="", receptor="", detalle=None):
+        """Un solo registro unificado para vídeo y vivo: valida con
+        manual_events (vía registrar_marcador) y, si se está editando,
+        sustituye ese marcador. El minuto sale de la fuente elegida:
+        vídeo (minuto de partido corregible + tiempo_video_s) o
+        cronómetro en vivo (sin tiempo_video_s)."""
+        if fuente_minuto == "Vídeo":
+            try:
+                from manual_events import mmss_a_segundos as _a_s
+                _t_video = _a_s(tiempo_mmss)
+                _a_s(minuto_partido)  # valida el minuto de partido
+            except ValueError as err:
+                st.error(f"Tiempo no válido: {err}")
+                return
+            _minuto, _tiempo_video_s = minuto_partido, _t_video
+        else:
+            _minuto, _tiempo_video_s = obtener_minuto(), None
+        _editando = st.session_state.video_editando
+        ok, mensaje = registrar_marcador(
+            dp, tipo, minuto=_minuto,
+            periodo=st.session_state.get("periodo", "1ª Parte"),
+            equipo=st.session_state.get("equipo", dp["eq_local"]),
+            zona=st.session_state.zona_actual,
+            jugador=jugador or None, jugador_2=receptor or None,
+            detalle=detalle, nota=nota_partido,
+            tiempo_video_s=_tiempo_video_s,
+            reemplazar_id=_editando)
+        if ok:
+            if _editando is not None:
+                mensaje = f"Cambios guardados (ID {_editando}): " + mensaje
+                st.session_state.video_editando = None
+                st.session_state["_reset_jugador_partido"] = True
+            st.session_state["_flash_partido"] = ("success", mensaje)
+            st.session_state["_limpiar_nota_partido"] = True
             st.rerun()
+        else:
+            st.warning(mensaje)
+
+    if st.session_state.video_editando is not None:
+        _ev_edit = next(
+            (e for e in st.session_state.eventos
+             if int(e.get("ID") or 0) == st.session_state.video_editando),
+            None)
+        _desc_edit = ""
+        if _ev_edit is not None:
+            _desc_edit = (f" ({_ev_edit.get('Minuto', '')}, "
+                          f"{_ev_edit.get('Evento', '')} / "
+                          f"{_ev_edit.get('Detalle', '')}, "
+                          f"{_ev_edit.get('Equipo', '')})")
+        st.warning(
+            f"✏️ Editando marcador (ID {st.session_state.video_editando})"
+            f"{_desc_edit}: sus valores están cargados arriba y en la "
+            "botonera. Corrige lo que haga falta y pulsa el botón del "
+            "tipo (o «Registrar sustitución» / «Registrar pase») para "
+            "guardar los cambios con ese tipo. Ojo: si guardas con "
+            "fuente «Cronómetro en vivo» se usará el cronómetro actual, "
+            "no el minuto original; con fuente «Vídeo» se usará el "
+            "minuto de partido del campo de arriba.")
+        st.button("Cancelar edición", key="partido_cancelar_edicion",
+                  on_click=_cancelar_edicion)
 
     st.divider()
 
@@ -1022,13 +1322,11 @@ elif st.session_state.pagina == "partido":
     with col_campo_juego:
         st.markdown(f"##### ⚽ Zona activa: `{st.session_state.zona_actual}`")
         st.caption("Selecciona la zona del campo donde ocurre la jugada:")
-        
         zonas = [
             ["Z1 - Def. Izq", "Z4 - Medio Izq", "Z7 - Ataque Izq"],
             ["Z2 - Def. Centro", "Z5 - Medio Centro", "Z8 - Ataque Centro"],
             ["Z3 - Def. Der", "Z6 - Medio Der", "Z9 - Ataque Der"]
         ]
-        
         for fila in zonas:
             c_z1, c_z2, c_z3 = st.columns(3)
             for i, nombre_zona in enumerate(fila):
@@ -1041,50 +1339,52 @@ elif st.session_state.pagina == "partido":
 
     with col_acciones_der:
         st.markdown("##### ⚡ Registrar Acciones")
-        st.caption("El jugador se elige aquí: obligatorio para gol, tiros, tarjetas, parada y fuera de juego.")
+        st.caption("El jugador seleccionado se guarda en el marcador: obligatorio para gol, tiros, tarjetas, parada y fuera de juego.")
         _eq_acc = st.session_state.get("equipo", dp["eq_local"])
-        if _eq_acc == dp["eq_local"]:
-            _xi_acc, _sup_acc = dp["xi_local"], dp["sup_local"]
-        else:
-            _xi_acc, _sup_acc = dp["xi_visitante"], dp["sup_visitante"]
-        _jug_acc = ([f"#{j['dorsal']} {j['nombre']}" for j in _xi_acc]
-                    + [f"#{j['dorsal']} {j['nombre']}" for j in _sup_acc])
-        _sup_acc_set = {f"#{j['dorsal']} {j['nombre']}" for j in _sup_acc}
+        _xi_acc, _sup_acc = _convocatoria(_eq_acc)
+        _jug_acc = _xi_acc + _sup_acc
+        _sup_acc_set = set(_sup_acc)
+        _clave_jugador = f"accion_jugador_{_eq_acc}"
+        if st.session_state.pop("_reset_jugador_partido", False):
+            if (st.session_state.get(_clave_jugador) == "— Sin jugador —"
+                    and _jug_acc):
+                st.session_state[_clave_jugador] = _jug_acc[0]
         _jugador_sel = st.selectbox(
-            "Jugador", _jug_acc, key=f"accion_jugador_{_eq_acc}",
+            "Jugador", ["— Sin jugador —"] + _jug_acc,
+            index=1 if _jug_acc else 0, key=_clave_jugador,
             format_func=lambda v: v + " (supl.)" if v in _sup_acc_set else v)
+        _jugador_btn = "" if _jugador_sel == "— Sin jugador —" else _jugador_sel
         if st.button("⚽ Gol", use_container_width=True):
-            registrar_evento("gol", jugador=_jugador_sel)
+            registrar_evento("gol", jugador=_jugador_btn)
         if st.button("🥅 Tiro a Puerta", use_container_width=True):
-            registrar_evento("tiro_puerta", jugador=_jugador_sel)
+            registrar_evento("tiro_puerta", jugador=_jugador_btn)
         if st.button("❌ Tiro Fuera", use_container_width=True):
-            registrar_evento("tiro_fuera", jugador=_jugador_sel)
-        if st.button("🟨 Amarilla", use_container_width=True):
-            registrar_evento("amarilla", jugador=_jugador_sel)
-        if st.button("🟥 Roja", use_container_width=True):
-            registrar_evento("roja", jugador=_jugador_sel)
-        if st.button("🚩 Fuera de juego", use_container_width=True):
-            registrar_evento("fuera_juego", jugador=_jugador_sel)
-        if st.button("🧤 Parada del portero", use_container_width=True):
-            registrar_evento("parada", jugador=_jugador_sel)
-        if st.button("↗️ Centro al Área", use_container_width=True):
-            registrar_evento("centro")
-        if st.button("🛡️ Recuperación", use_container_width=True):
-            registrar_evento("recuperacion")
-        if st.button("⚠️ Pérdida", use_container_width=True):
-            registrar_evento("perdida")
+            registrar_evento("tiro_fuera", jugador=_jugador_btn)
         if st.button("🚩 Córner", use_container_width=True):
-            registrar_evento("corner")
+            registrar_evento("corner", jugador=_jugador_btn)
         if st.button("🛑 Falta", use_container_width=True):
-            registrar_evento("falta")
+            registrar_evento("falta", jugador=_jugador_btn)
+        if st.button("🟨 Amarilla", use_container_width=True):
+            registrar_evento("amarilla", jugador=_jugador_btn)
+        if st.button("🟥 Roja", use_container_width=True):
+            registrar_evento("roja", jugador=_jugador_btn)
+        if st.button("🚩 Fuera de juego", use_container_width=True):
+            registrar_evento("fuera_juego", jugador=_jugador_btn)
+        if st.button("🧤 Parada del portero", use_container_width=True):
+            registrar_evento("parada", jugador=_jugador_btn)
+        if st.button("⚠️ Pérdida", use_container_width=True):
+            registrar_evento("perdida", jugador=_jugador_btn)
+        if st.button("🛡️ Recuperación", use_container_width=True):
+            registrar_evento("recuperacion", jugador=_jugador_btn)
+        if st.button("↗️ Centro al Área", use_container_width=True):
+            registrar_evento("centro", jugador=_jugador_btn)
 
         st.divider()
         st.markdown("##### 🔄 Sustitución")
         st.caption("Sale un jugador y entra otro del banquillo. Solo queda como marcador: no cambia la alineación.")
         _sale = st.selectbox("Sale", _jug_acc, key=f"sust_sale_{_eq_acc}",
                              format_func=lambda v: v + " (supl.)" if v in _sup_acc_set else v)
-        _jug_sup = [f"#{j['dorsal']} {j['nombre']}" for j in _sup_acc]
-        _entra = st.selectbox("Entra", _jug_sup, key=f"sust_entra_{_eq_acc}") if _jug_sup else None
+        _entra = st.selectbox("Entra", _sup_acc, key=f"sust_entra_{_eq_acc}") if _sup_acc else None
         if st.button("🔄 Registrar sustitución", use_container_width=True):
             if _entra is None:
                 st.warning("No hay suplentes en la convocatoria para hacer el cambio.")
@@ -1094,21 +1394,13 @@ elif st.session_state.pagina == "partido":
         st.divider()
         st.markdown("##### 🔄 Pase")
         st.caption("Pasador y receptor del equipo seleccionado (XI + suplentes).")
-        _eq_pase = st.session_state.equipo
-        if _eq_pase == dp["eq_local"]:
-            _xi_pase, _sup_pase = dp["xi_local"], dp["sup_local"]
-        else:
-            _xi_pase, _sup_pase = dp["xi_visitante"], dp["sup_visitante"]
-        _jug_pase = ([f"#{j['dorsal']} {j['nombre']}" for j in _xi_pase]
-                     + [f"#{j['dorsal']} {j['nombre']}" for j in _sup_pase])
-        _sup_pase_set = {f"#{j['dorsal']} {j['nombre']}" for j in _sup_pase}
         _pasador = st.selectbox(
-            "Pasador", _jug_pase, key=f"pase_pasador_{_eq_pase}",
-            format_func=lambda v: v + " (supl.)" if v in _sup_pase_set else v)
+            "Pasador", _jug_acc, key=f"pase_pasador_{_eq_acc}",
+            format_func=lambda v: v + " (supl.)" if v in _sup_acc_set else v)
         _receptor = st.selectbox(
-            "Receptor", _jug_pase, key=f"pase_receptor_{_eq_pase}",
-            index=1 if len(_jug_pase) > 1 else 0,
-            format_func=lambda v: v + " (supl.)" if v in _sup_pase_set else v)
+            "Receptor", _jug_acc, key=f"pase_receptor_{_eq_acc}",
+            index=1 if len(_jug_acc) > 1 else 0,
+            format_func=lambda v: v + " (supl.)" if v in _sup_acc_set else v)
         _res_pase = st.selectbox("Resultado", ["Completado", "Fallido"],
                                  key="pase_resultado")
         if st.button("🔄 Registrar pase", use_container_width=True):
@@ -1118,30 +1410,59 @@ elif st.session_state.pagina == "partido":
                 registrar_evento("pase", jugador=_pasador, receptor=_receptor,
                                  detalle=_res_pase)
 
-
     st.divider()
 
-    if st.session_state.eventos:
-        df = pd.DataFrame(st.session_state.eventos)
+    # --- Lista cronológica unificada, con Ir a / Editar / Borrar ---
+    st.markdown("##### 📋 Marcadores del partido (cronológico)")
+    if not st.session_state.eventos:
+        st.info("Todavía no hay marcadores. Marca el primero con la botonera de arriba.")
+    else:
         b_undo, _ = st.columns([1, 3])
-        if b_undo.button("↩️ Deshacer último evento", use_container_width=True):
-            st.session_state.eventos.pop()
-            st.rerun()
-        st.dataframe(df.iloc[::-1], use_container_width=True, hide_index=True)
+        with b_undo:
+            st.button("↩️ Deshacer último evento", use_container_width=True,
+                      on_click=_deshacer_ultimo)
+        _ev_ordenados = sorted(st.session_state.eventos, key=_orden_minuto)
+        st.caption("«Ir a» pone el tiempo de vídeo de ese marcador en el campo de tiempo para volver a ver la jugada (solo marcadores marcados desde vídeo). «Editar» carga sus valores arriba y en la botonera; los cambios se guardan pulsando el botón del tipo.")
+        for _ev in _ev_ordenados[-50:]:
+            _id = int(_ev.get("ID") or 0)
+            _tvid = _ev.get("Tiempo_video_s")
+            _tvid_ok = isinstance(_tvid, (int, float))
+            c_m1, c_m2, c_m3, c_m4, c_m5, c_m6, c_m7 = st.columns(
+                [0.7, 1.6, 1.6, 1.6, 0.7, 0.7, 0.7])
+            with c_m1:
+                st.text(_ev.get("Minuto", ""))
+            with c_m2:
+                st.text(str(_ev.get("Equipo", ""))[:22])
+            with c_m3:
+                st.text(f"{_ev.get('Evento', '')} / {_ev.get('Detalle', '')}")
+            with c_m4:
+                st.text(str(_ev.get("Jugador") or "—")[:22])
+            with c_m5:
+                st.button("▶ Ir a", key=f"partido_ir_{_id}",
+                          disabled=not _tvid_ok, use_container_width=True,
+                          on_click=_ir_a_marcador, args=(_ev,))
+            with c_m6:
+                st.button("✏️", key=f"partido_editar_{_id}",
+                          help="Editar este marcador",
+                          use_container_width=True,
+                          on_click=_editar_marcador, args=(_ev,))
+            with c_m7:
+                st.button("🗑️", key=f"partido_borrar_{_id}",
+                          help="Borrar este marcador",
+                          use_container_width=True,
+                          on_click=_borrar_marcador, args=(_id,))
+        if len(_ev_ordenados) > 50:
+            st.caption(f"Se muestran los 50 últimos de {len(_ev_ordenados)} marcadores.")
 
 
 # --- 6. PANTALLA 3: MENÚ FINAL / POST-PARTIDO ---
 elif st.session_state.pagina == "final":
     dp = st.session_state.datos_partido
 
-    col_b1, col_b1b, col_b2 = st.columns([1, 1.2, 3])
+    col_b1, col_b2 = st.columns([1, 3])
     with col_b1:
         if st.button("⬅️ Volver al Partido", use_container_width=True):
             st.session_state.pagina = "partido"
-            st.rerun()
-    with col_b1b:
-        if st.button("🎥 Vídeo manual", use_container_width=True):
-            st.session_state.pagina = "video"
             st.rerun()
     with col_b2:
         st.markdown(f"### 📊 Menú Final y Post-Partido: {dp['eq_local']} vs {dp['eq_visitante']} ({dp['descripcion']})")
@@ -1323,300 +1644,3 @@ elif st.session_state.pagina == "final":
                 st.session_state.pop("posesion_estimada", None)
                 st.session_state.pagina = "alineaciones"
                 st.rerun()
-
-
-# --- 7. PANTALLA 4: VÍDEO MANUAL (marcar a mano sobre el vídeo) ---
-# Sin YOLO, sin tracking, sin análisis automático: el vídeo solo se
-# reproduce y el usuario marca a mano. Limitación honesta: st.video()
-# NO devuelve el tiempo de reproducción a Python, así que el usuario
-# pausa el vídeo, lee el MM:SS que ve en el reproductor y lo escribe
-# (o lo ajusta con los botones -5 s / -1 s / +1 s / +5 s). El minuto
-# de partido es aparte del tiempo de vídeo: se calcula restando el
-# saque en el vídeo, y se puede corregir a mano en su campo.
-elif st.session_state.pagina == "video":
-    dp = st.session_state.datos_partido
-    equipos_video = [dp["eq_local"], dp["eq_visitante"]]
-    if "video_tiempo_s" not in st.session_state:
-        st.session_state.video_tiempo_s = 0
-    if "video_saque_s" not in st.session_state:
-        st.session_state.video_saque_s = 0
-    if "video_editando" not in st.session_state:
-        st.session_state.video_editando = None
-
-    def _orden_minuto(ev):
-        """Segundos para ordenar la lista: Minuto_s si existe, si no el Minuto."""
-        _s = ev.get("Minuto_s")
-        if _s is not None:
-            try:
-                return int(_s)
-            except (TypeError, ValueError):
-                pass
-        try:
-            from manual_events import mmss_a_segundos as _a_s
-            return _a_s(str(ev.get("Minuto") or "00:00"))
-        except ValueError:
-            return 0
-
-    def _video_sync_tiempos():
-        """Sincroniza video_tiempo_s / video_saque_s con lo escrito en
-        los campos MM:SS (si el formato es válido)."""
-        try:
-            from manual_events import mmss_a_segundos as _a_s
-            if "video_tiempo_mmss" in st.session_state:
-                st.session_state.video_tiempo_s = _a_s(
-                    st.session_state["video_tiempo_mmss"])
-            if "video_saque_mmss" in st.session_state:
-                st.session_state.video_saque_s = _a_s(
-                    st.session_state["video_saque_mmss"])
-        except ValueError:
-            pass
-
-    _video_sync_tiempos()
-
-    col_v1, col_v2, col_v3 = st.columns([1, 1, 3])
-    with col_v1:
-        if st.button("⬅️ Volver al Partido", use_container_width=True):
-            st.session_state.pagina = "partido"
-            st.rerun()
-    with col_v2:
-        if st.button("📊 Resultados", use_container_width=True):
-            st.session_state.pagina = "final"
-            st.rerun()
-    with col_v3:
-        st.markdown(f"### 🎥 Vídeo manual: {dp['eq_local']} vs {dp['eq_visitante']}")
-    st.caption("El vídeo es solo referencia: se reproduce para ver la jugada y marcar sobre su tiempo. Nada se detecta solo.")
-    st.info("⏱️ Cómo marcar: pausa el vídeo en la jugada, lee el tiempo MM:SS que muestra el reproductor y escríbelo abajo (o ajústalo con −5/−1/+1/+5 s). Streamlit no puede leer solo el segundo del reproductor.")
-
-    # --- Fuente del vídeo: ruta local (servidor local con rangos) o subida ---
-    col_ruta, col_subida = st.columns([2, 1])
-    with col_ruta:
-        ruta_video = st.text_input(
-            "Ruta local del vídeo",
-            value=st.session_state.get("video_ruta_texto", dp.get("video_ruta", "")),
-            placeholder=r"C:\Videos\partido.mp4",
-            key="video_ruta_texto")
-    with col_subida:
-        video_subido = st.file_uploader(
-            "O sube el vídeo", type=["mp4", "mov", "mkv", "webm"],
-            key="video_subido")
-    if video_subido is not None:
-        st.video(video_subido)
-        st.caption(f"Vídeo subido: {video_subido.name}")
-    elif ruta_video and ruta_video.strip() and os.path.isfile(ruta_video.strip()):
-        url_video = servir_video(ruta_video.strip())
-        if url_video:
-            st.video(url_video)
-        else:
-            st.warning("No se pudo servir el vídeo en local. Prueba a subirlo con el selector de archivos.")
-    elif ruta_video and ruta_video.strip():
-        st.warning("Esa ruta no es un archivo de vídeo existente en este equipo.")
-    else:
-        st.info("Indica la ruta local del vídeo o súbelo para reproducirlo aquí.")
-
-    st.divider()
-
-    # --- Tiempo de vídeo y minuto de partido ---
-    st.markdown("##### ⏱️ Tiempo")
-    c_t1, c_t2, c_t3, c_t4, c_t5 = st.columns([1.4, 0.6, 0.6, 0.6, 0.6])
-    with c_t1:
-        tiempo_mmss = st.text_input(
-            "Tiempo de vídeo (MM:SS que ves al pausar)",
-            value=_mmss(st.session_state.video_tiempo_s),
-            key="video_tiempo_mmss")
-    for _etiqueta, _delta, _col in (("−5 s", -5, c_t2), ("−1 s", -1, c_t3),
-                                    ("+1 s", +1, c_t4), ("+5 s", +5, c_t5)):
-        with _col:
-            st.write("")
-            if st.button(_etiqueta, key=f"video_ajuste_{_delta}",
-                         use_container_width=True):
-                _nuevo = max(0, st.session_state.video_tiempo_s + _delta)
-                st.session_state.video_tiempo_s = _nuevo
-                st.session_state["video_tiempo_mmss"] = _mmss(_nuevo)
-                st.session_state["video_minuto_partido"] = _mmss(max(
-                    0, _nuevo - st.session_state.video_saque_s))
-                st.rerun()
-    c_s1, c_s2 = st.columns([1.4, 2])
-    with c_s1:
-        saque_mmss = st.text_input(
-            "Saque en el vídeo (MM:SS)",
-            value=_mmss(st.session_state.video_saque_s),
-            key="video_saque_mmss",
-            help="Minuto del archivo de vídeo donde empieza el partido. El minuto de partido se calcula como tiempo de vídeo menos saque.")
-    with c_s2:
-        minuto_calculado = max(
-            0, st.session_state.video_tiempo_s - st.session_state.video_saque_s)
-        st.write("")
-        st.caption(f"Minuto de partido calculado: {_mmss(minuto_calculado)} "
-                   "(tiempo de vídeo − saque). Si el vídeo no cuadra, "
-                   "corrige el minuto en el campo de abajo.")
-    minuto_partido = st.text_input(
-        "Minuto de partido (MM:SS)",
-        value=_mmss(minuto_calculado),
-        key="video_minuto_partido")
-
-    st.divider()
-
-    # --- Formulario Marcar ---
-    if st.session_state.video_editando is not None:
-        st.markdown(f"##### ✏️ Editando marcador (ID {st.session_state.video_editando})")
-    else:
-        st.markdown("##### ✏️ Marcar")
-    _tipos_video = {
-        "Gol": "gol", "Tiro a puerta": "tiro_puerta",
-        "Tiro fuera": "tiro_fuera", "Córner": "corner", "Falta": "falta",
-        "Amarilla": "amarilla", "Roja": "roja",
-        "Fuera de juego": "fuera_juego", "Sustitución": "sustitucion",
-        "Parada del portero": "parada", "Pérdida": "perdida",
-        "Recuperación": "recuperacion", "Pase": "pase", "Centro": "centro",
-    }
-    f_eq, f_tipo, f_per = st.columns([1.4, 1.4, 0.8])
-    with f_eq:
-        eq_video = st.radio("Equipo", equipos_video, horizontal=True,
-                            key="video_equipo")
-    with f_tipo:
-        tipo_etiqueta = st.selectbox("Tipo de marcador",
-                                     list(_tipos_video.keys()),
-                                     key="video_tipo")
-    with f_per:
-        periodo_video = st.selectbox("Periodo", ["1ª Parte", "2ª Parte"],
-                                     key="video_periodo")
-    tipo_video = _tipos_video[tipo_etiqueta]
-    if eq_video == dp["eq_local"]:
-        _xi_v, _sup_v = dp["xi_local"], dp["sup_local"]
-    else:
-        _xi_v, _sup_v = dp["xi_visitante"], dp["sup_visitante"]
-    _jug_v = ([f"#{j['dorsal']} {j['nombre']}" for j in _xi_v]
-              + [f"#{j['dorsal']} {j['nombre']}" for j in _sup_v])
-    _sup_v_set = {f"#{j['dorsal']} {j['nombre']}" for j in _sup_v}
-    _opciones_jug = ["— Sin jugador —"] + _jug_v
-    # Si se está editando un marcador cuyo jugador ya no está en la
-    # convocatoria (alineación cambiada), no romper el selectbox.
-    if st.session_state.get("video_jugador") not in _opciones_jug:
-        st.session_state["video_jugador"] = "— Sin jugador —"
-    if st.session_state.get("video_jugador_2") not in _opciones_jug:
-        st.session_state["video_jugador_2"] = "— Sin jugador —"
-    f_j1, f_j2, f_z = st.columns([1.4, 1.4, 1])
-    with f_j1:
-        jug_video = st.selectbox(
-            "Jugador", _opciones_jug, key="video_jugador",
-            format_func=lambda v: v + " (supl.)" if v in _sup_v_set else v,
-            help="Obligatorio para gol, tiros, tarjetas, parada y fuera de juego.")
-    with f_j2:
-        jug2_video = st.selectbox(
-            "Segundo jugador", _opciones_jug, key="video_jugador_2",
-            format_func=lambda v: v + " (supl.)" if v in _sup_v_set else v,
-            help="Solo para Pase (receptor) y Sustitución (entra).")
-    with f_z:
-        zona_video = st.selectbox(
-            "Zona", ["Sin zona"] + [f"Z{i} - {n}" for i, n in
-                ((1, "Def. Izq"), (2, "Def. Centro"), (3, "Def. Der"),
-                 (4, "Medio Izq"), (5, "Medio Centro"), (6, "Medio Der"),
-                 (7, "Ataque Izq"), (8, "Ataque Centro"), (9, "Ataque Der"))],
-            key="video_zona")
-    _detalle_video = None
-    if tipo_video == "pase":
-        _detalle_video = st.selectbox("Resultado del pase",
-                                      ["Completado", "Fallido"],
-                                      key="video_pase_resultado")
-    nota_video = st.text_input("Nota (opcional, máx. 280 caracteres)",
-                               key="video_nota", max_chars=280)
-    _texto_boton = ("💾 Guardar cambios" if st.session_state.video_editando
-                    is not None else "📍 Marcar")
-    if st.button(_texto_boton, type="primary", use_container_width=True):
-        try:
-            from manual_events import mmss_a_segundos as _a_s
-            _t_video = _a_s(tiempo_mmss)
-            _a_s(minuto_partido)  # valida el formato del minuto de partido
-        except ValueError as err:
-            st.error(f"Tiempo no válido: {err}")
-        else:
-            _jug = None if jug_video == "— Sin jugador —" else jug_video
-            _jug2 = None if jug2_video == "— Sin jugador —" else jug2_video
-            _zona = None if zona_video == "Sin zona" else zona_video
-            ok, mensaje = registrar_marcador(
-                dp, tipo_video, minuto=minuto_partido, periodo=periodo_video,
-                equipo=eq_video, zona=_zona, jugador=_jug,
-                jugador_2=_jug2, detalle=_detalle_video, nota=nota_video,
-                tiempo_video_s=_t_video,
-                reemplazar_id=st.session_state.video_editando)
-            if ok:
-                st.session_state.video_tiempo_s = _t_video
-                st.session_state["video_minuto_partido"] = _mmss(max(
-                    0, _t_video - st.session_state.video_saque_s))
-                st.session_state.video_editando = None
-                st.success(mensaje)
-                st.rerun()
-            else:
-                st.warning(mensaje)
-    if st.session_state.video_editando is not None:
-        if st.button("Cancelar edición", key="video_cancelar_edicion"):
-            st.session_state.video_editando = None
-            st.rerun()
-
-    st.divider()
-
-    # --- Lista cronológica de marcadores, con Ir a / Editar / Borrar ---
-    st.markdown("##### 📋 Marcadores del partido (cronológico)")
-    if not st.session_state.eventos:
-        st.info("Todavía no hay marcadores. Marca el primero con el formulario de arriba.")
-    else:
-        _ev_ordenados = sorted(st.session_state.eventos, key=_orden_minuto)
-        st.caption("«Ir a» pone el tiempo de vídeo de ese marcador en el campo de tiempo para volver a ver la jugada. «Editar» lo carga en el formulario; los cambios se guardan con «Guardar cambios».")
-        for _ev in _ev_ordenados[-50:]:
-            _id = int(_ev.get("ID") or 0)
-            _tvid = _ev.get("Tiempo_video_s")
-            _tvid_ok = isinstance(_tvid, (int, float))
-            c_m1, c_m2, c_m3, c_m4, c_m5, c_m6, c_m7 = st.columns(
-                [0.7, 1.6, 1.6, 1.6, 0.7, 0.7, 0.7])
-            with c_m1:
-                st.text(_ev.get("Minuto", ""))
-            with c_m2:
-                st.text(str(_ev.get("Equipo", ""))[:22])
-            with c_m3:
-                st.text(f"{_ev.get('Evento', '')} / {_ev.get('Detalle', '')}")
-            with c_m4:
-                st.text(str(_ev.get("Jugador") or "—")[:22])
-            with c_m5:
-                if st.button("▶ Ir a", key=f"video_ir_{_id}",
-                             disabled=not _tvid_ok, use_container_width=True):
-                    st.session_state.video_tiempo_s = int(_tvid)
-                    st.session_state["video_tiempo_mmss"] = _mmss(int(_tvid))
-                    st.session_state["video_minuto_partido"] = _mmss(max(
-                        0, int(_tvid) - st.session_state.video_saque_s))
-                    st.rerun()
-            with c_m6:
-                if st.button("✏️", key=f"video_editar_{_id}",
-                             help="Editar este marcador",
-                             use_container_width=True):
-                    st.session_state.video_editando = _id
-                    st.session_state.video_tiempo_s = int(_tvid) if _tvid_ok else 0
-                    st.session_state["video_tiempo_mmss"] = _mmss(
-                        int(_tvid) if _tvid_ok else 0)
-                    st.session_state["video_equipo"] = _ev.get("Equipo")
-                    _det = (_ev.get("Evento"), _ev.get("Detalle"))
-                    _inv = {v: k for k, v in _tipos_video.items()}
-                    _tipo_inv = manual_reports.MAPA_EVENTO_TIPO.get(_det)
-                    if _tipo_inv in _inv:
-                        st.session_state["video_tipo"] = _inv[_tipo_inv]
-                    st.session_state["video_periodo"] = _ev.get("Periodo", "1ª Parte")
-                    st.session_state["video_jugador"] = (
-                        _ev.get("Jugador") or "— Sin jugador —")
-                    st.session_state["video_jugador_2"] = (
-                        _ev.get("Receptor") or "— Sin jugador —")
-                    st.session_state["video_zona"] = (
-                        _ev.get("Zona") or "Sin zona")
-                    st.session_state["video_nota"] = _ev.get("Nota") or ""
-                    st.session_state["video_minuto_partido"] = _ev.get("Minuto", "00:00")
-                    st.rerun()
-            with c_m7:
-                if st.button("🗑️", key=f"video_borrar_{_id}",
-                             help="Borrar este marcador",
-                             use_container_width=True):
-                    st.session_state.eventos = [
-                        e for e in st.session_state.eventos
-                        if int(e.get("ID") or 0) != _id]
-                    if st.session_state.video_editando == _id:
-                        st.session_state.video_editando = None
-                    st.rerun()
-        if len(_ev_ordenados) > 50:
-            st.caption(f"Se muestran los 50 últimos de {len(_ev_ordenados)} marcadores.")
