@@ -238,3 +238,117 @@ def resumen_partido(marcadores: list[Marcador], equipos: list[str]) -> dict:
         "timeline": sorted((m.a_dict() for m in marcadores),
                            key=lambda d: d["Minuto_s"]),
     }
+
+
+# --- Eventos del componente HTML de la pantalla Partido -------------------
+# El frontend (partido_html/index.html) manda dicts por
+# Streamlit.setComponentValue. Aquí se normalizan y validan de forma pura
+# (sin Streamlit) antes de que match.py los guarde con crear_marcador:
+# nada que venga del JS se guarda sin pasar por esta validación y por la
+# de crear_marcador. Cada evento lleva un nonce único para procesarlo una
+# sola vez, porque el valor del componente persiste entre reruns.
+
+ACCIONES_COMPONENTE = {"marcar", "borrar", "deshacer"}
+
+
+def _entero_no_negativo(valor, campo):
+    if isinstance(valor, bool) or not isinstance(valor, (int, float)):
+        raise ValueError(f"{campo} no válido: {valor!r}")
+    entero = int(round(valor))
+    if entero < 0:
+        raise ValueError(f"{campo} no puede ser negativo: {valor!r}")
+    return entero
+
+
+def _texto_opcional(valor, campo):
+    if valor is None:
+        return None
+    if not isinstance(valor, str):
+        raise ValueError(f"{campo} no válido: {valor!r}")
+    texto = valor.strip()
+    return texto or None
+
+
+def normalizar_evento_componente(payload):
+    """Normaliza un evento del componente HTML o lanza ValueError.
+
+    Devuelve un dict con accion, nonce y, según la acción, los campos del
+    marcador (marcar), el id a borrar (borrar) o nada más (deshacer).
+    El minuto se valida como MM:SS 00:00-120:00 y tiempo_video_s/saque_s
+    como enteros >= 0 (el JS manda currentTime en segundos, puede ser
+    float). Equipo, periodo, jugador y convocatoria se validan después en
+    crear_marcador, que conoce el partido.
+    """
+    if not isinstance(payload, dict):
+        raise ValueError(f"Evento del componente no válido: {payload!r}")
+    accion = payload.get("accion")
+    if accion not in ACCIONES_COMPONENTE:
+        raise ValueError(f"Acción del componente desconocida: {accion!r}")
+    nonce = payload.get("nonce")
+    if not isinstance(nonce, str) or not nonce.strip():
+        raise ValueError("Evento del componente sin nonce")
+    evento = {"accion": accion, "nonce": nonce.strip()}
+    if accion == "deshacer":
+        return evento
+    if accion == "borrar":
+        evento["id"] = _entero_no_negativo(payload.get("id"), "id")
+        if evento["id"] == 0:
+            raise ValueError("id a borrar no válido: 0")
+        return evento
+    tipo = payload.get("tipo")
+    if tipo not in TIPOS:
+        raise ValueError(f"Tipo desconocido: {tipo!r}")
+    evento["tipo"] = tipo
+    for campo in ("equipo", "periodo"):
+        valor = payload.get(campo)
+        if not isinstance(valor, str) or not valor.strip():
+            raise ValueError(f"{campo} no válido: {valor!r}")
+        evento[campo] = valor.strip()
+    if evento["periodo"] not in PERIODOS:
+        raise ValueError(f"Periodo no válido: {evento['periodo']!r}")
+    minuto = payload.get("minuto")
+    if not isinstance(minuto, str):
+        raise ValueError(f"Minuto no válido: {minuto!r}")
+    evento["minuto"] = segundos_a_mmss(mmss_a_segundos(minuto.strip()))
+    tiempo_video = payload.get("tiempo_video_s")
+    evento["tiempo_video_s"] = (
+        None if tiempo_video is None
+        else _entero_no_negativo(tiempo_video, "tiempo_video_s"))
+    saque = payload.get("saque_s")
+    evento["saque_s"] = (
+        None if saque is None else _entero_no_negativo(saque, "saque_s"))
+    zona = _texto_opcional(payload.get("zona"), "zona")
+    if zona is not None and zona not in ZONAS:
+        raise ValueError(f"Zona no válida: {zona!r}")
+    evento["zona"] = zona
+    evento["jugador"] = _texto_opcional(payload.get("jugador"), "jugador")
+    evento["jugador_2"] = _texto_opcional(
+        payload.get("jugador_2"), "jugador_2")
+    detalle = _texto_opcional(payload.get("detalle"), "detalle")
+    if detalle == "Fallido" and tipo != "pase":
+        raise ValueError("El detalle 'Fallido' solo vale para el pase")
+    evento["detalle"] = detalle
+    nota = payload.get("nota") or ""
+    if not isinstance(nota, str):
+        raise ValueError(f"nota no válida: {nota!r}")
+    if len(nota) > NOTA_MAX:
+        raise ValueError(f"La nota supera los {NOTA_MAX} caracteres")
+    evento["nota"] = nota
+    reemplazar = payload.get("reemplazar_id")
+    if reemplazar is not None:
+        reemplazar = _entero_no_negativo(reemplazar, "reemplazar_id")
+        if reemplazar == 0:
+            reemplazar = None
+    evento["reemplazar_id"] = reemplazar
+    return evento
+
+
+def registrar_nonce(nonce, procesados):
+    """True si el nonce es nuevo (y queda registrado); False si ya se
+    procesó. `procesados` es una colección mutable de nonces ya vistos;
+    se acota a los últimos 200 para que no crezca sin fin en la sesión."""
+    if nonce in procesados:
+        return False
+    procesados.append(nonce)
+    del procesados[:-200]
+    return True

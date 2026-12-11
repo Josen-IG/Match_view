@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark" />
+<title>Partido — Match_view</title>
+<style>
+  * { box-sizing: border-box; }
+  :root{
+    --bg:#0b0e13; --panel:#12161f; --panel2:#171c28; --line:#232a3a; --line2:#2c3549;
+    --txt:#eef1f6; --mut:#9aa5b8; --dim:#6b7690;
+    --acc:#3d8bff; --acc2:#ffb020; --red:#e53935; --green:#2ea86a;
+    --radius:10px;
+  }
+  html,body{ background:var(--bg); }
+  body{ margin:0; padding:2px; font-family:"Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif; color:var(--txt); font-size:14px; line-height:1.45; }
+  h2{ margin:0 0 10px; font-size:13px; letter-spacing:.5px; text-transform:uppercase; color:var(--mut); font-weight:650; }
+  button{ font:inherit; color:var(--txt); background:var(--panel2); border:1px solid var(--line2); border-radius:8px; padding:6px 12px; cursor:pointer; min-height:36px; }
+  button:hover{ border-color:var(--acc); }
+  button:disabled{ opacity:.45; cursor:not-allowed; }
+  button.primary{ background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; }
+  button.active{ background:var(--acc); border-color:var(--acc); color:#fff; font-weight:600; }
+  button.danger:hover{ border-color:var(--red); color:#ff8a86; }
+  input[type="text"], select{ font:inherit; color:var(--txt); background:#0d1119; border:1px solid var(--line2); border-radius:8px; padding:6px 10px; min-height:36px; width:100%; }
+  label{ display:block; font-size:11.5px; color:var(--mut); margin-bottom:4px; font-weight:600; letter-spacing:.4px; text-transform:uppercase; }
+  .muted{ color:var(--mut); } .small{ font-size:12px; } .dim{ color:var(--dim); }
+  .panel{ background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:13px 14px; margin-bottom:14px; }
+  input[type="file"].srfile{ display:none; }
+  .filebtn{ display:inline-flex; align-items:center; min-height:38px; padding:7px 16px; background:var(--acc); border:1px solid var(--acc); color:#fff; font-weight:600; border-radius:8px; cursor:pointer; font-size:14px; }
+  .filebtn:hover{ filter:brightness(1.12); }
+  .loadrow{ display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; }
+  .fname{ font-size:12.5px; color:var(--mut); max-width:520px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .fname b{ color:var(--txt); }
+  .stage{ position:relative; width:100%; aspect-ratio:16/9; max-height:62vh; background:#000; border-radius:6px; overflow:hidden; margin-top:12px; }
+  .stage video{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#000; }
+  .stage-empty{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:24px; color:var(--mut); }
+  .stage-empty strong{ color:var(--txt); display:block; font-size:16px; margin-bottom:6px; }
+  .stage-empty.hidden{ display:none; }
+  .stage.drag{ outline:2px dashed var(--acc); outline-offset:-8px; }
+  .ctrl-row{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px; }
+  .timebox{ font-variant-numeric:tabular-nums; font-size:13.5px; background:#0d1119; border:1px solid var(--line); border-radius:8px; padding:7px 11px; min-height:36px; display:flex; align-items:center; gap:8px; }
+  .timebox .match{ color:var(--acc2); font-weight:650; }
+  .grid{ display:grid; grid-template-columns:250px minmax(0,1fr) 340px; gap:14px; align-items:start; }
+  @media (max-width:1080px){ .grid{ grid-template-columns:1fr; } }
+  .field{ margin-bottom:10px; }
+  .row2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .teamrow{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
+  .teamrow button{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .zonas{ display:grid; grid-template-columns:repeat(3,1fr); gap:7px; }
+  .zonas button{ padding:6px 4px; font-size:12px; }
+  .botonera{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .sec-title{ font-size:12px; color:var(--mut); font-weight:650; letter-spacing:.4px; text-transform:uppercase; margin:14px 0 8px; }
+  .bench h3{ margin:10px 0 4px; font-size:13px; }
+  .bench ul{ list-style:none; margin:0; padding:0; color:var(--mut); font-size:13px; }
+  .bench li{ padding:2px 0; }
+  #editBanner{ display:none; margin-bottom:14px; padding:10px 12px; border:1px solid var(--acc2); border-left:4px solid var(--acc2); border-radius:8px; background:var(--panel); }
+  #editBanner.show{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; }
+  #msgBar{ display:none; margin-bottom:14px; padding:9px 12px; border:1px solid var(--line2); border-left:4px solid var(--red); border-radius:8px; background:var(--panel); font-size:13px; }
+  #msgBar.show{ display:block; }
+  .list{ list-style:none; margin:0; padding:0; max-height:340px; overflow:auto; }
+  .list li{ display:flex; gap:10px; align-items:center; padding:7px 8px; border-radius:7px; border:1px solid transparent; }
+  .list li:hover{ background:var(--panel2); border-color:var(--line); }
+  .list .t{ font-variant-numeric:tabular-nums; color:var(--acc2); font-weight:650; white-space:nowrap; }
+  .list .b{ flex:1; min-width:0; }
+  .list .b .ttl{ font-size:13px; }
+  .list .b .sub{ font-size:11.5px; color:var(--mut); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .list button{ min-height:32px; padding:2px 10px; flex:none; }
+  .empty{ color:var(--dim); font-size:12.5px; padding:6px 2px; }
+  .hint{ font-size:12px; color:var(--dim); margin-top:8px; }
+</style>
+</head>
+<body>
+
+<div id="msgBar" role="alert"></div>
+<div id="editBanner">
+  <span id="editText"></span>
+  <button id="cancelEdit" type="button">Cancelar edición</button>
+</div>
+
+<section class="panel">
+  <h2>🎥 Vídeo del partido</h2>
+  <div class="loadrow">
+    <label class="filebtn" for="videoFile">📁 Seleccionar vídeo</label>
+    <input class="srfile" type="file" id="videoFile" accept="video/*,.mkv,.mov,.webm,.mp4,.m4v,.avi" />
+    <span class="fname" id="fileInfo">Sin vídeo seleccionado. También puedes arrastrar el archivo sobre el reproductor.</span>
+  </div>
+  <p class="hint">El vídeo <b>no se sube al servidor</b>: se reproduce directamente desde tu disco en el navegador, así que soporta archivos de más de 5 GB sin cargarlos en memoria. Nada se detecta solo: marcas tú con la botonera.</p>
+  <div class="stage" id="stage">
+    <video id="player" controls preload="metadata" playsinline></video>
+    <div class="stage-empty" id="stageEmpty"><div>
+      <strong>Selecciona el vídeo del partido</strong>
+      MP4, MOV o WebM se reproducen en el navegador. MKV/AVI dependen del códec y pueden no reproducirse.
+    </div></div>
+  </div>
+  <div class="ctrl-row">
+    <button id="playBtn" type="button" class="primary">▶ Reproducir</button>
+    <button type="button" data-seek="-5">−5 s</button>
+    <button type="button" data-seek="-1">−1 s</button>
+    <button type="button" data-seek="1">+1 s</button>
+    <button type="button" data-seek="5">+5 s</button>
+    <span class="timebox">Vídeo <b id="videoClock">00:00</b> · Partido <span class="match" id="matchClock">00:00</span></span>
+    <select id="speed" style="width:auto" aria-label="Velocidad">
+      <option value="0.5">0,5×</option>
+      <option value="1" selected>1×</option>
+      <option value="1.5">1,5×</option>
+      <option value="2">2×</option>
+    </select>
+  </div>
+  <div class="row2" style="margin-top:12px; max-width:560px">
+    <div class="field">
+      <label for="saque">Saque en el vídeo (MM:SS)</label>
+      <input type="text" id="saque" value="00:00" inputmode="numeric" />
+    </div>
+    <div class="field">
+      <label for="minuto">Minuto de partido (MM:SS)</label>
+      <input type="text" id="minuto" value="00:00" inputmode="numeric" />
+    </div>
+  </div>
+  <p class="hint">El minuto de partido se calcula solo como tiempo de vídeo − saque, leyendo el reproductor. Si no cuadra, corrígelo a mano: se respeta tu corrección hasta que saltes con −5/−1/+1/+5 s o con «Ir a».</p>
+</section>
+
+<div class="grid">
+  <section class="panel bench">
+    <h2>👥 Banquillo</h2>
+    <div id="bench"></div>
+  </section>
+
+  <section class="panel">
+    <h2>⚽ Equipo, jugador y zona</h2>
+    <div class="teamrow" id="teamRow"></div>
+    <div class="row2">
+      <div class="field">
+        <label for="periodo">Periodo</label>
+        <select id="periodo">
+          <option>1ª Parte</option>
+          <option>2ª Parte</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="jugador">Jugador</label>
+        <select id="jugador"></select>
+      </div>
+    </div>
+    <label>Zona activa</label>
+    <div class="zonas" id="zonas"></div>
+    <div class="field" style="margin-top:12px">
+      <label for="nota">Nota (opcional, máx. 280 caracteres)</label>
+      <input type="text" id="nota" maxlength="280" />
+    </div>
+    <p class="hint">El jugador es obligatorio para gol, tiros, tarjetas, parada y fuera de juego. Python valida cada marcador antes de guardarlo.</p>
+  </section>
+
+  <section class="panel">
+    <h2>⚡ Registrar acciones</h2>
+    <div class="botonera" id="botonera"></div>
+
+    <div class="sec-title">🔄 Sustitución</div>
+    <div class="field"><label for="sustSale">Sale</label><select id="sustSale"></select></div>
+    <div class="field"><label for="sustEntra">Entra (banquillo)</label><select id="sustEntra"></select></div>
+    <button id="btnSust" type="button" style="width:100%">🔄 Registrar sustitución</button>
+    <p class="hint">Solo queda como marcador: no cambia la alineación.</p>
+
+    <div class="sec-title">🔄 Pase</div>
+    <div class="field"><label for="pasePasador">Pasador</label><select id="pasePasador"></select></div>
+    <div class="field"><label for="paseReceptor">Receptor</label><select id="paseReceptor"></select></div>
+    <div class="field"><label for="paseResultado">Resultado</label>
+      <select id="paseResultado"><option>Completado</option><option>Fallido</option></select>
+    </div>
+    <button id="btnPase" type="button" style="width:100%">🔄 Registrar pase</button>
+  </section>
+</div>
+
+<section class="panel">
+  <h2>📋 Marcadores del partido (cronológico)</h2>
+  <div class="ctrl-row" style="margin:0 0 10px">
+    <button id="btnUndo" type="button">↩️ Deshacer último evento</button>
+    <span class="small muted" id="listInfo"></span>
+  </div>
+  <ul class="list" id="markerList"></ul>
+  <p class="hint">«Ir a» salta en el vídeo al tiempo de ese marcador. «Editar» carga sus valores arriba; los cambios se guardan pulsando el botón del tipo.</p>
+</section>
+
+<script>
+"use strict";
+/* Componente Streamlit sin dependencias externas: protocolo postMessage.
+   Python pasa args en el evento streamlit:render y este HTML devuelve
+   eventos con streamlit:setComponentValue, cada uno con nonce único. */
+function sendToStreamlit(type, extra) {
+  const msg = Object.assign({ isStreamlitMessage: true, type: type }, extra || {});
+  window.parent.postMessage(msg, "*");
+}
+function setComponentValue(value) {
+  sendToStreamlit("streamlit:setComponentValue", { value: value, dataType: "json" });
+}
+function setFrameHeight() {
+  sendToStreamlit("streamlit:setFrameHeight", { height: document.body.scrollHeight + 8 });
+}
+
+const TIPOS_DIRECTOS = [
+  ["gol", "⚽ Gol"], ["tiro_puerta", "🥅 Tiro a Puerta"],
+  ["tiro_fuera", "❌ Tiro Fuera"], ["corner", "🚩 Córner"],
+  ["falta", "🛑 Falta"], ["amarilla", "🟨 Amarilla"],
+  ["roja", "🟥 Roja"], ["fuera_juego", "🚩 Fuera de juego"],
+  ["parada", "🧤 Parada del portero"], ["perdida", "⚠️ Pérdida"],
+  ["recuperacion", "🛡️ Recuperación"], ["centro", "↗️ Centro al Área"]
+];
+const ZONAS_DEFECTO = [
+  "Z1 - Def. Izq", "Z4 - Medio Izq", "Z7 - Ataque Izq",
+  "Z2 - Def. Centro", "Z5 - Medio Centro", "Z8 - Ataque Centro",
+  "Z3 - Def. Der", "Z6 - Medio Der", "Z9 - Ataque Der"
+];
+
+const $ = (id) => document.getElementById(id);
+const player = $("player");
+let args = {};
+let firstRender = true;
+let blobUrl = null;
+let localUrlCargada = "";
+let equipoSel = "";
+let zonaSel = "Z5 - Medio Centro";
+let editingId = null;
+let minutoManual = false;
+let nonceCounter = 0;
+
+function mmss(segundos) {
+  segundos = Math.max(0, Math.floor(segundos || 0));
+  return String(Math.floor(segundos / 60)).padStart(2, "0") + ":" +
+         String(segundos % 60).padStart(2, "0");
+}
+function parseMmss(texto) {
+  const m = /^(\d{1,3}):([0-5]\d)$/.exec(String(texto || "").trim());
+  if (!m) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+function saqueSegundos() {
+  const s = parseMmss($("saque").value);
+  return s === null ? 0 : s;
+}
+function showMsg(texto) {
+  const bar = $("msgBar");
+  bar.textContent = texto || "";
+  bar.classList.toggle("show", Boolean(texto));
+  setFrameHeight();
+}
+function nonce() {
+  nonceCounter += 1;
+  return Date.now() + "-" + nonceCounter + "-" +
+         Math.random().toString(36).slice(2, 10);
+}
+function enviar(payload) {
+  payload.nonce = nonce();
+  setComponentValue(payload);
+}
+
+function actualizarRelojes() {
+  const t = player.currentTime || 0;
+  $("videoClock").textContent = mmss(t);
+  const minutoPartido = Math.max(0, t - saqueSegundos());
+  $("matchClock").textContent = mmss(minutoPartido);
+  if (!minutoManual && document.activeElement !== $("minuto")) {
+    $("minuto").value = mmss(minutoPartido);
+  }
+}
+player.addEventListener("timeupdate", actualizarRelojes);
+player.addEventListener("loadedmetadata", actualizarRelojes);
+player.addEventListener("play", () => { $("playBtn").textContent = "⏸ Pausar"; });
+player.addEventListener("pause", () => { $("playBtn").textContent = "▶ Reproducir"; });
+player.addEventListener("error", () => {
+  if (player.currentSrc) {
+    showMsg("El navegador no ha podido reproducir este archivo. Suele ser el códec: MP4 (H.264), MOV o WebM funcionan; algunos MKV/AVI no. El archivo no se ha subido a ningún sitio.");
+  }
+});
+$("playBtn").addEventListener("click", () => {
+  if (!player.currentSrc) { showMsg("Selecciona primero el vídeo del partido."); return; }
+  if (player.paused) { player.play(); } else { player.pause(); }
+});
+document.querySelectorAll("[data-seek]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    minutoManual = false;
+    player.currentTime = Math.max(0, (player.currentTime || 0) + Number(btn.dataset.seek));
+    actualizarRelojes();
+  });
+});
+$("speed").addEventListener("change", (e) => { player.playbackRate = Number(e.target.value); });
+$("saque").addEventListener("change", () => { minutoManual = false; actualizarRelojes(); });
+$("minuto").addEventListener("input", () => { minutoManual = true; });
+
+function formatoTamano(bytes) {
+  if (bytes >= 1e9) return (bytes / 1e9).toFixed(2).replace(".", ",") + " GB";
+  if (bytes >= 1e6) return (bytes / 1e6).toFixed(1).replace(".", ",") + " MB";
+  return Math.round(bytes / 1e3) + " KB";
+}
+function cargarArchivoLocal(file) {
+  if (!file) return;
+  if (blobUrl) URL.revokeObjectURL(blobUrl);
+  /* Clave de los >5 GB: URL de objeto local. El navegador reproduce en
+     streaming desde disco; el archivo no se sube ni se carga en memoria. */
+  blobUrl = URL.createObjectURL(file);
+  player.src = blobUrl;
+  $("stageEmpty").classList.add("hidden");
+  const info = $("fileInfo");
+  info.textContent = "";
+  const b = document.createElement("b");
+  b.textContent = file.name;
+  info.appendChild(b);
+  info.appendChild(document.createTextNode(
+    " · " + formatoTamano(file.size) + " · reproducido en local, sin subir"));
+  showMsg("");
+  minutoManual = false;
+  actualizarRelojes();
+}
+$("videoFile").addEventListener("change", (e) => cargarArchivoLocal(e.target.files[0]));
+const stage = $("stage");
+["dragenter", "dragover"].forEach((ev) => stage.addEventListener(ev, (e) => {
+  e.preventDefault(); stage.classList.add("drag");
+}));
+["dragleave", "drop"].forEach((ev) => stage.addEventListener(ev, (e) => {
+  e.preventDefault(); stage.classList.remove("drag");
+}));
+stage.addEventListener("drop", (e) => {
+  const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  cargarArchivoLocal(file);
+});
+
+function convocatoria(equipo) {
+  const conv = (args.convocatorias || {})[equipo] || {};
+  return { xi: conv.xi || [], suplentes: conv.suplentes || [] };
+}
+function llenarSelect(select, valores, seleccionado, conSinJugador, suplentes) {
+  const previo = seleccionado !== undefined ? seleccionado : select.value;
+  select.textContent = "";
+  const opciones = conSinJugador ? [""].concat(valores) : valores.slice();
+  opciones.forEach((valor) => {
+    const opt = document.createElement("option");
+    opt.value = valor;
+    opt.textContent = valor === "" ? "— Sin jugador —"
+      : valor + ((suplentes || []).includes(valor) ? " (supl.)" : "");
+    select.appendChild(opt);
+  });
+  if (opciones.includes(previo)) {
+    select.value = previo;
+  } else if (conSinJugador && valores.length) {
+    select.value = valores[0];
+  } else if (opciones.length) {
+    select.value = opciones[0];
+  }
+}
+function refrescarJugadores(seleccion) {
+  const sel = seleccion || {};
+  const conv = convocatoria(equipoSel);
+  const todos = conv.xi.concat(conv.suplentes);
+  llenarSelect($("jugador"), todos, sel.jugador, true, conv.suplentes);
+  llenarSelect($("sustSale"), todos, sel.sale, false, conv.suplentes);
+  llenarSelect($("sustEntra"), conv.suplentes, sel.entra, false, conv.suplentes);
+  llenarSelect($("pasePasador"), todos, sel.pasador, false, conv.suplentes);
+  llenarSelect($("paseReceptor"), todos, sel.receptor, false, conv.suplentes);
+  if (sel.receptor === undefined && todos.length > 1 &&
+      $("paseReceptor").value === $("pasePasador").value) {
+    $("paseReceptor").selectedIndex = 1;
+  }
+}
+function refrescarEquipos() {
+  const row = $("teamRow");
+  row.textContent = "";
+  (args.equipos || []).forEach((equipo) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = equipo;
+    btn.title = equipo;
+    btn.classList.toggle("active", equipo === equipoSel);
+    btn.addEventListener("click", () => {
+      equipoSel = equipo;
+      refrescarEquipos();
+      refrescarJugadores();
+    });
+    row.appendChild(btn);
+  });
+}
+function refrescarZonas() {
+  const cont = $("zonas");
+  cont.textContent = "";
+  (args.zonas || ZONAS_DEFECTO).forEach((zona) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = zona;
+    btn.classList.toggle("active", zona === zonaSel);
+    btn.addEventListener("click", () => { zonaSel = zona; refrescarZonas(); });
+    cont.appendChild(btn);
+  });
+}
+function refrescarBanquillo() {
+  const cont = $("bench");
+  cont.textContent = "";
+  (args.equipos || []).forEach((equipo) => {
+    const h = document.createElement("h3");
+    h.textContent = equipo;
+    cont.appendChild(h);
+    const ul = document.createElement("ul");
+    const suplentes = convocatoria(equipo).suplentes;
+    if (!suplentes.length) {
+      const li = document.createElement("li");
+      li.textContent = "Sin suplentes";
+      ul.appendChild(li);
+    }
+    suplentes.forEach((j) => {
+      const li = document.createElement("li");
+      li.textContent = j;
+      ul.appendChild(li);
+    });
+    cont.appendChild(ul);
+  });
+}
+
+function payloadMarcador(tipo, jugador, jugador2, detalle) {
+  const minuto = $("minuto").value.trim();
+  if (parseMmss(minuto) === null) {
+    showMsg("Minuto de partido no válido: usa MM:SS, por ejemplo 10:00.");
+    return null;
+  }
+  if (parseMmss($("saque").value) === null) {
+    showMsg("Saque no válido: usa MM:SS, por ejemplo 02:30.");
+    return null;
+  }
+  showMsg("");
+  return {
+    accion: "marcar",
+    tipo: tipo,
+    equipo: equipoSel,
+    periodo: $("periodo").value,
+    jugador: jugador || null,
+    jugador_2: jugador2 || null,
+    zona: zonaSel,
+    nota: $("nota").value,
+    detalle: detalle || null,
+    minuto: minuto,
+    tiempo_video_s: player.currentSrc ? Math.round(player.currentTime || 0) : null,
+    saque_s: saqueSegundos(),
+    reemplazar_id: editingId
+  };
+}
+function marcar(tipo, jugador, jugador2, detalle) {
+  const payload = payloadMarcador(tipo, jugador, jugador2, detalle);
+  if (!payload) return;
+  enviar(payload);
+  $("nota").value = "";
+  if (editingId !== null) cancelarEdicion();
+}
+
+TIPOS_DIRECTOS.forEach(([tipo, etiqueta]) => {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.textContent = etiqueta;
+  btn.addEventListener("click", () => marcar(tipo, $("jugador").value, null, null));
+  $("botonera").appendChild(btn);
+});
+$("btnSust").addEventListener("click", () => {
+  if (!$("sustEntra").value) {
+    showMsg("No hay suplentes en la convocatoria para hacer el cambio.");
+    return;
+  }
+  marcar("sustitucion", $("sustSale").value, $("sustEntra").value, null);
+});
+$("btnPase").addEventListener("click", () => {
+  if ($("pasePasador").value === $("paseReceptor").value) {
+    showMsg("El pasador y el receptor no pueden ser el mismo jugador.");
+    return;
+  }
+  marcar("pase", $("pasePasador").value, $("paseReceptor").value,
+         $("paseResultado").value);
+});
+$("btnUndo").addEventListener("click", () => enviar({ accion: "deshacer" }));
+
+function cancelarEdicion() {
+  editingId = null;
+  $("editBanner").classList.remove("show");
+  setFrameHeight();
+}
+$("cancelEdit").addEventListener("click", cancelarEdicion);
+
+function editarMarcador(ev) {
+  editingId = ev.id;
+  equipoSel = ev.equipo;
+  refrescarEquipos();
+  $("periodo").value = ev.periodo || "1ª Parte";
+  if (ev.zona) { zonaSel = ev.zona; refrescarZonas(); }
+  $("nota").value = ev.nota || "";
+  $("minuto").value = ev.minuto || "00:00";
+  minutoManual = true;
+  refrescarJugadores({
+    jugador: ev.jugador || "",
+    sale: ev.jugador || undefined,
+    entra: ev.receptor || undefined,
+    pasador: ev.jugador || undefined,
+    receptor: ev.receptor || undefined
+  });
+  if (ev.detalle === "Completado" || ev.detalle === "Fallido") {
+    $("paseResultado").value = ev.detalle;
+  }
+  if (typeof ev.tiempo_video_s === "number" && player.currentSrc) {
+    player.currentTime = ev.tiempo_video_s;
+  }
+  actualizarRelojes();
+  $("minuto").value = ev.minuto || "00:00";
+  let texto = "✏️ Editando marcador (ID " + ev.id + ", " + ev.minuto + ", " +
+              ev.evento + " / " + ev.detalle + ", " + ev.equipo +
+              "). Corrige lo que haga falta y pulsa el botón del tipo para guardar.";
+  if (typeof ev.tiempo_video_s !== "number") {
+    texto += " Este marcador se marcó con el cronómetro en vivo: si la fuente sigue en «Cronómetro en vivo» se usará el cronómetro actual, no el minuto original.";
+  }
+  $("editText").textContent = texto;
+  $("editBanner").classList.add("show");
+  setFrameHeight();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function refrescarLista() {
+  const lista = $("markerList");
+  lista.textContent = "";
+  const marcadores = args.marcadores || [];
+  $("listInfo").textContent = marcadores.length
+    ? marcadores.length + " marcador(es)" : "";
+  if (!marcadores.length) {
+    const li = document.createElement("li");
+    li.className = "empty";
+    li.textContent = "Todavía no hay marcadores. Marca el primero con la botonera.";
+    lista.appendChild(li);
+    return;
+  }
+  marcadores.slice(-50).forEach((ev) => {
+    const li = document.createElement("li");
+    const t = document.createElement("span");
+    t.className = "t";
+    t.textContent = ev.minuto;
+    const b = document.createElement("span");
+    b.className = "b";
+    const ttl = document.createElement("div");
+    ttl.className = "ttl";
+    ttl.textContent = ev.evento + " / " + ev.detalle + " · " + ev.equipo;
+    const sub = document.createElement("div");
+    sub.className = "sub";
+    sub.textContent = [ev.jugador || "—", ev.zona || "", ev.nota || ""]
+      .filter(Boolean).join(" · ");
+    b.appendChild(ttl);
+    b.appendChild(sub);
+    const ir = document.createElement("button");
+    ir.type = "button";
+    ir.textContent = "▶ Ir a";
+    ir.disabled = typeof ev.tiempo_video_s !== "number";
+    ir.title = ir.disabled
+      ? "Marcado con el cronómetro: no tiene tiempo de vídeo"
+      : "Saltar en el vídeo a este marcador";
+    ir.addEventListener("click", () => {
+      if (!player.currentSrc) {
+        showMsg("Selecciona primero el vídeo para saltar a este marcador.");
+        return;
+      }
+      minutoManual = false;
+      player.currentTime = ev.tiempo_video_s;
+      actualizarRelojes();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    const editar = document.createElement("button");
+    editar.type = "button";
+    editar.textContent = "✏️";
+    editar.title = "Editar este marcador";
+    editar.addEventListener("click", () => editarMarcador(ev));
+    const borrar = document.createElement("button");
+    borrar.type = "button";
+    borrar.className = "danger";
+    borrar.textContent = "🗑️";
+    borrar.title = "Borrar este marcador";
+    borrar.addEventListener("click", () => enviar({ accion: "borrar", id: ev.id }));
+    li.appendChild(t);
+    li.appendChild(b);
+    li.appendChild(ir);
+    li.appendChild(editar);
+    li.appendChild(borrar);
+    lista.appendChild(li);
+  });
+  if (marcadores.length > 50) {
+    const li = document.createElement("li");
+    li.className = "empty";
+    li.textContent = "Se muestran los 50 últimos de " + marcadores.length + " marcadores.";
+    lista.appendChild(li);
+  }
+}
+
+window.addEventListener("message", (event) => {
+  const data = event.data || {};
+  if (data.type !== "streamlit:render") return;
+  args = data.args || {};
+  if (firstRender) {
+    equipoSel = args.equipo || (args.equipos || [])[0] || "";
+    zonaSel = args.zona || zonaSel;
+    $("periodo").value = args.periodo || "1ª Parte";
+    $("saque").value = mmss(args.saque_s || 0);
+    refrescarEquipos();
+    refrescarZonas();
+    refrescarJugadores();
+    firstRender = false;
+  } else {
+    /* Reruns de Python: se actualizan lista y banquillo sin tocar el
+       vídeo en reproducción ni el formulario que el usuario está usando. */
+    if (!(args.equipos || []).includes(equipoSel)) {
+      equipoSel = (args.equipos || [])[0] || "";
+      refrescarEquipos();
+      refrescarJugadores();
+    }
+  }
+  refrescarBanquillo();
+  refrescarLista();
+  const urlLocal = args.video_url || "";
+  if (urlLocal && urlLocal !== localUrlCargada && !blobUrl) {
+    localUrlCargada = urlLocal;
+    player.src = urlLocal;
+    $("stageEmpty").classList.add("hidden");
+    $("fileInfo").textContent = "Vídeo por ruta local (servidor de rangos de la app). También puedes seleccionar el archivo arriba, sin subirlo.";
+    minutoManual = false;
+    actualizarRelojes();
+  }
+  actualizarRelojes();
+  setFrameHeight();
+});
+window.addEventListener("resize", setFrameHeight);
+sendToStreamlit("streamlit:componentReady", { apiVersion: 1 });
+setFrameHeight();
+</script>
+</body>
+</html>
