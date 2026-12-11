@@ -166,7 +166,26 @@ def _llave_acceso():
     return resolver_llave(secret, _os.environ.get("MATCH_VIEW_PASSWORD"))
 
 if not st.session_state.authenticated:
-    st.subheader("🔒 Acceso al Panel de Análisis")
+    # Marca igual que la cabecera interior (mismas clases .mv-logo del
+    # CSS principal, que va después del login: aquí se adelanta lo
+    # mínimo para que la pantalla de acceso ya se vea con la marca).
+    st.markdown("""
+<style>
+:root { color-scheme: dark; }
+[data-testid="stAppViewContainer"] { background: #0B0E13; color: #E5EAF2; }
+[data-testid="stHeader"] { background: transparent; }
+.block-container { max-width: 1560px; padding-top: 2.4rem; padding-bottom: 1rem; }
+.mv-logo { font-weight:800; letter-spacing:.11em; color:#F4F7FB; font-size:1.15rem; }
+.mv-logo i { color:#4E92FF; font-style:normal; }
+.mv-credito { font-style:italic; color:#D6E4F5; font-size:1rem; margin-top:5px; }
+.mv-credito b { color:#7FB2FF; font-weight:600; }
+.mv-acceso { margin:34px 0 12px; font-size:1.05rem; font-weight:700;
+  color:#EEF1F6; letter-spacing:-.01em; }
+</style>
+<div class="mv-logo">MATCH <i>VIEW</i></div>
+<div class="mv-credito">Diseñado por <b>@josen.analyst</b></div>
+<div class="mv-acceso">🔒 Acceso</div>
+""", unsafe_allow_html=True)
     # Con st.form, pulsar Enter en la contraseña envía el formulario
     # (sin form, Enter solo recargaba y había que pulsar "Entrar").
     with st.form("login"):
