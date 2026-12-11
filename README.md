@@ -14,8 +14,8 @@ exclusivo para el proyecto Game-view, que está en pausa en el commit
 
 ## Ejecutar la aplicación
 
-En Windows, instala las dependencias de Python y ejecuta la app base
-(`match.py`, no `prueba.py`, que es solo un prototipo):
+En Windows, instala las dependencias de Python y ejecuta la app
+(`match.py`):
 
 ```powershell
 py -m pip install -r requirements.txt
@@ -119,10 +119,11 @@ AppTest con Streamlit 1.68.0 sin excepciones en las 3 pantallas,
 marcando desde vídeo y desde cronómetro, editando, borrando y
 deshaciendo.
 
-## Limpieza YOLO, pendiente
+## Limpieza YOLO, hecha
 
-Los archivos de YOLO (módulos de vídeo, pesos, JSON de tracking y
-docs de modelos) siguen en el repo, pero la versión manual ya no
-los importa ni los carga. Su borrado se decide archivo por archivo
-con la lista de `LIMPIEZA_YOLO.md` (unas 147 MB en total). Nada se
-ha borrado todavía.
+La limpieza se hizo el 2026-12-11. En el repo solo queda el
+Streamlit manual: `match.py`, `manual_events.py`,
+`manual_reports.py`, `Plantillas preferente.xlsx`, los tests
+manuales y `partidos/`. No hay modelos, datasets ni tracking.
+Todo lo de YOLO y análisis automático de vídeo queda exclusivo
+en Game-view.
