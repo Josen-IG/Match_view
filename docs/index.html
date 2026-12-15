@@ -78,12 +78,15 @@
   }
   .btn-primary:active{ transform:scale(.98); }
   .demo-banner{
-    display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;
-    padding:14px 18px; margin-bottom:16px; border-radius:22px; font-size:.95rem;
+    display:flex; align-items:center; gap:14px;
+    width:fit-content; max-width:100%;
+    padding:5px 5px 5px 16px; margin:0 auto 14px;
+    border-radius:999px; font-size:.86rem; line-height:1.3;
   }
   .demo-banner[hidden]{ display:none; }
-  .demo-banner p{ margin:0; color:var(--mut); max-width:860px; }
-  .demo-banner strong{ color:var(--txt); }
+  .demo-banner p{ margin:0; color:var(--mut); }
+  .demo-banner strong{ color:var(--txt); letter-spacing:.04em; }
+  .demo-banner .btn-primary{ flex:none; padding:8px 18px; font-size:.92rem; }
 
   /* ---------- Cabecera y navegación ---------- */
   #app{ display:block; max-width:1560px; margin:0 auto; padding:16px 18px 34px; }
@@ -372,6 +375,9 @@
   }
   @media (max-width:760px){
     #app{ padding:12px 12px 118px; }
+    .demo-banner{ width:100%; gap:10px; padding:6px 6px 6px 14px; border-radius:26px; }
+    .demo-banner p{ flex:1; }
+    .demo-banner .btn-primary{ padding:8px 14px; }
     .mv-match{ display:none; }
     .tabbar{
       position:fixed; left:14px; right:14px; top:auto; width:auto; z-index:60;
@@ -425,8 +431,7 @@
   </nav>
 
   <div class="demo-banner glass" id="demoBanner" hidden>
-    <p><strong>Demo con datos de prueba</strong> para que veas la interfaz. Para empezar un
-    partido nuevo, pulsa el botón «Empezar mi partido».</p>
+    <p><strong>DEMO.</strong> Los datos mostrados son de ejemplo</p>
     <button type="button" class="btn-primary" id="btnDemoNuevo">Empezar mi partido</button>
   </div>
 
