@@ -248,6 +248,18 @@
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.45);
   }
+  .pick{ display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.18; }
+  .pick-nombre{ max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .pick-rol{ font-size:.66rem; font-weight:750; letter-spacing:.09em; text-transform:uppercase; opacity:.72; }
+  .rol-badge{ display:inline-block; vertical-align:2px; margin-left:8px; padding:2px 10px; border-radius:999px;
+    font-size:.68rem; font-weight:800; letter-spacing:.09em; text-transform:uppercase;
+    color:var(--acc); background:color-mix(in srgb, var(--acc) 14%, transparent);
+    border:1px solid color-mix(in srgb, var(--acc) 40%, transparent); }
+  .team-rol{ font-size:.72rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--acc); margin-top:3px; }
+  .minuto-etiqueta{ font-size:.8rem; font-weight:750; color:var(--amber); white-space:nowrap; }
+  .tl-lane .lane-name{ flex-direction:column; align-items:flex-start; justify-content:center; line-height:1.15; }
+  .tl-lane .lane-name .lane-eq{ max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tl-lane .lane-name small{ font-size:.62rem; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--dim); }
   .pick.active{ color:#fff; background:linear-gradient(180deg, color-mix(in srgb, var(--acc) 82%, white), var(--acc-deep));
     border-color:rgba(255,255,255,.4); box-shadow:inset 0 1px 0 rgba(255,255,255,.55), 0 6px 16px rgba(0,90,220,.3); }
   .chips{ display:grid; grid-template-columns:repeat(9,1fr); gap:6px; }
@@ -482,7 +494,7 @@
     </div>
     <div class="grid2">
       <div class="card glass">
-        <h2 class="sec">⚙️ Configuración Equipo Local</h2>
+        <h2 class="sec">⚙️ Configuración del equipo<span class="rol-badge">Local</span></h2>
         <div class="team-cfg">
           <div><label class="f" for="cfgLocal">Equipo Local</label><select id="cfgLocal"></select></div>
           <div><label class="f" for="cfgColorLocal">Color Local</label><input type="color" id="cfgColorLocal" /></div>
@@ -490,7 +502,7 @@
         </div>
       </div>
       <div class="card glass">
-        <h2 class="sec">⚙️ Configuración Equipo Visitante</h2>
+        <h2 class="sec">⚙️ Configuración del equipo<span class="rol-badge">Visitante</span></h2>
         <div class="team-cfg">
           <div><label class="f" for="cfgVisitante">Equipo Visitante</label><select id="cfgVisitante"></select></div>
           <div><label class="f" for="cfgColorVisitante">Color Visitante</label><input type="color" id="cfgColorVisitante" /></div>
@@ -558,8 +570,8 @@
             <option value="2">2×</option>
           </select>
           <span class="timebox">Vídeo <b id="videoClock">00:00</b> · Partido <span class="match" id="matchClock">00:00</span></span>
-          <span class="mini-field"><label for="saque">Saque</label><input type="text" id="saque" value="00:00" inputmode="numeric" /></span>
-          <span class="mini-field"><label for="minuto">Minuto</label><input type="text" id="minuto" value="00:00" inputmode="numeric" /></span>
+          <span class="mini-field"><label for="saque">Saque</label><input type="text" id="saque" value="00:00" inputmode="numeric" aria-label="Saque en el vídeo" /></span>
+          <span class="mini-field"><label for="minuto">Minuto</label><input type="text" id="minuto" value="00:00" inputmode="numeric" aria-label="Minuto de partido" title="Minuto de partido: MM:SS o descuento, por ejemplo 45+2" /><span class="minuto-etiqueta" id="minutoEtiqueta"></span></span>
         </div>
         <div class="ctrl-row">
           <span class="note" style="font-size:.88rem">Fuente del minuto:</span>
@@ -572,7 +584,7 @@
             <button type="button" class="icon-btn" id="cronoToggle" title="Iniciar / pausar cronómetro">▶</button>
             <button type="button" class="icon-btn" id="cronoReset" title="Reiniciar cronómetro">↺</button>
           </span>
-          <span class="hint" style="margin:0">Con cronómetro se guarda su minuto y no el tiempo de vídeo.</span>
+          <span class="hint" style="margin:0">Cada parte dura 45′: la 2ª arranca en el 45 y el descuento se muestra 45+X / 90+X. Con cronómetro se guarda su minuto y no el tiempo de vídeo.</span>
         </div>
       </section>
 
@@ -581,8 +593,8 @@
           <div class="panel-head"><h2>⚽ Equipo y periodo</h2></div>
           <div class="teamrow" id="teamRow"></div>
           <div class="periodrow" id="periodRow">
-            <button type="button" class="pick" data-periodo="1ª Parte">1ª Parte</button>
-            <button type="button" class="pick" data-periodo="2ª Parte">2ª Parte</button>
+            <button type="button" class="pick" data-periodo="1ª Parte">1ª Parte<span class="pick-rol">0–45′ + descuento</span></button>
+            <button type="button" class="pick" data-periodo="2ª Parte">2ª Parte<span class="pick-rol">45–90′ + descuento</span></button>
           </div>
         </section>
         <section>
@@ -600,12 +612,12 @@
             <div class="chat-row">
               <input type="text" id="chatInput" autocomplete="off" enterkeyhint="send"
                 aria-label="Registrar acción escribiendo o dictando"
-                placeholder="Escribe o dicta: córner del San Miguel, lo saca el 7" />
+                placeholder="Escribe o dicta: córner del visitante, lo saca el 7" />
               <button type="button" class="icon-btn chat-mic" id="chatMic"
                 title="Dictar por voz" aria-label="Dictar por voz">🎙️</button>
               <button type="button" class="btn-primary chat-send" id="chatSend">Registrar</button>
             </div>
-            <p class="hint" id="chatHint">Prueba: «gol del 13 en Z5» · «falta del 4, amarilla». Lo que no digas usa la selección del panel.</p>
+            <p class="hint" id="chatHint">Prueba: «córner del visitante, lo saca el 7» · «gol del local» · «falta del 4, amarilla». Entiende local/visitante, los de casa/fuera y el descuento. Lo que no digas usa la selección del panel.</p>
             <div class="chat-feedback" id="chatFeedback" role="status" hidden></div>
           </div>
           <div id="botonera"></div>
@@ -745,11 +757,76 @@ function parseMmss(texto){
 function tipoDeEvento(ev){
   return MAPA_EVENTO_TIPO[(ev.Evento || "") + "|" + (ev.Detalle || "")] || null;
 }
-function ordenMinuto(ev){
-  if (typeof ev.Minuto_s === "number") return ev.Minuto_s;
-  var s = parseMmss(ev.Minuto);
-  return s === null ? 0 : s;
+/* Contexto del partido: cada parte dura 45 minutos. El minuto guardado
+   es absoluto (1ª parte 0-45, 2ª parte 45-90) y el descuento se
+   muestra como 45+X / 90+X, nunca como 46, 47 en la primera parte.
+   Un minuto menor de 45 en la 2ª parte se entiende dentro de esa
+   parte (2:00 en la 2ª es el 47), también en partidos antiguos. */
+function basePeriodoS(periodo){ return periodo === "2ª Parte" ? 45 * 60 : 0; }
+function finPeriodoS(periodo){ return basePeriodoS(periodo) + 45 * 60; }
+function normalizarMinutoS(seg, periodo){
+  if (seg === null || seg === undefined || isNaN(seg)) return null;
+  seg = Math.max(0, Math.floor(seg));
+  if (periodo === "2ª Parte" && seg < 45 * 60) seg += 45 * 60;
+  return seg;
 }
+function parseMinutoPartido(texto, periodo){
+  var t = String(texto == null ? "" : texto).trim();
+  var m = /^(45|90)\s*\+\s*(\d{1,2})(?::([0-5]\d))?$/.exec(t);
+  if (m) return Number(m[1]) * 60 + Number(m[2]) * 60 + (m[3] ? Number(m[3]) : 0);
+  var s = parseMmss(t);
+  if (s !== null) return normalizarMinutoS(s, periodo);
+  m = /^(\d{1,3})'?$/.exec(t);
+  if (m) return normalizarMinutoS(Number(m[1]) * 60, periodo);
+  return null;
+}
+function periodoDeSegundos(seg, periodo){
+  if (periodo === "1ª Parte" || periodo === "2ª Parte") return periodo;
+  return seg !== null && seg >= 45 * 60 ? "2ª Parte" : "1ª Parte";
+}
+function etiquetaMinutoS(seg, periodo){
+  seg = normalizarMinutoS(seg, periodo);
+  if (seg === null) return "";
+  periodo = periodoDeSegundos(seg, periodo);
+  var fin = finPeriodoS(periodo);
+  if (seg > fin) return (fin / 60) + "+" + Math.ceil((seg - fin) / 60) + "'";
+  return mmss(seg);
+}
+function etiquetaMinutoCortoS(seg, periodo){
+  seg = normalizarMinutoS(seg, periodo);
+  if (seg === null) return "";
+  periodo = periodoDeSegundos(seg, periodo);
+  var fin = finPeriodoS(periodo);
+  if (seg > fin) return (fin / 60) + "+" + Math.ceil((seg - fin) / 60) + "'";
+  return Math.floor(seg / 60) + "'";
+}
+function etiquetaConSegundos(seg, periodo){
+  seg = normalizarMinutoS(seg, periodo);
+  if (seg === null) return "";
+  var et = etiquetaMinutoS(seg, periodo);
+  return et.indexOf("+") >= 0 ? et + " · " + mmss(seg) : et;
+}
+function periodoEvento(ev){
+  if (ev.Periodo === "1ª Parte" || ev.Periodo === "2ª Parte") return ev.Periodo;
+  var s = parseMmss(ev.Minuto);
+  return s !== null && s >= 45 * 60 ? "2ª Parte" : "1ª Parte";
+}
+function segEvento(ev){
+  var periodo = periodoEvento(ev);
+  var s = parseMinutoPartido(ev.Minuto, periodo);
+  if (s !== null) return s;
+  if (typeof ev.Minuto_s === "number") return normalizarMinutoS(ev.Minuto_s, periodo);
+  return null;
+}
+function etiquetaMinutoEvento(ev){
+  var s = segEvento(ev);
+  return s === null ? String(ev.Minuto || "") : etiquetaMinutoS(s, periodoEvento(ev));
+}
+function claveOrdenEvento(ev){
+  var s = segEvento(ev);
+  return (periodoEvento(ev) === "2ª Parte" ? 100000 : 0) + (s === null ? 0 : s);
+}
+function ordenMinuto(ev){ return claveOrdenEvento(ev); }
 var toastTimer = null;
 function toast(msg){
   var t = $("toast");
@@ -1026,8 +1103,8 @@ function registrarMarcador(tipo, minuto, periodo, equipo, zona, jugador, jugador
     errores.push("Equipo no válido: " + equipo + " (tiene que ser " + equipos[0] + " o " + equipos[1] + ")");
   if (periodo !== "1ª Parte" && periodo !== "2ª Parte")
     errores.push("Periodo no válido: " + periodo);
-  var minutoS = parseMmss(minuto);
-  if (minutoS === null) errores.push("Minuto inválido: " + minuto + " (usa MM:SS, p. ej. 47:30)");
+  var minutoS = parseMinutoPartido(minuto, periodo);
+  if (minutoS === null) errores.push("Minuto inválido: " + minuto + " (usa MM:SS o el descuento, p. ej. 45+2)");
   if (REQUIERE_JUGADOR[tipo] && !jugador) errores.push("El tipo " + tipo + " exige un jugador");
   if (REQUIERE_JUGADOR_2[tipo] && !jugador2) errores.push("El tipo " + tipo + " exige un segundo jugador");
   if (jugador && jugador2 && jugador === jugador2)
@@ -1068,7 +1145,8 @@ function registrarMarcador(tipo, minuto, periodo, equipo, zona, jugador, jugador
   }
   guardarActual();
   return { ok: true, mensaje: "Marcador registrado: " + evento.Evento + " / " +
-           evento.Detalle + " (" + evento.Minuto + ", " + evento.Equipo + ")" };
+           evento.Detalle + " (" + etiquetaMinutoS(minutoS, periodo) + ", " +
+           periodo + ", " + evento.Equipo + ")" };
 }
 
 /* ---------- Navegación ---------- */
@@ -1080,7 +1158,7 @@ function mostrarPagina(pagina){
   ["alineaciones", "partido", "final"].forEach(function(p){
     $("page-" + p).classList.toggle("show", p === pagina);
   });
-  $("headMatch").textContent = estado.dp.eq_local + "  vs  " + estado.dp.eq_visitante;
+  $("headMatch").textContent = estado.dp.eq_local + " (local)  vs  " + estado.dp.eq_visitante + " (visitante)";
   actualizarBannerDemo();
   if (pagina === "alineaciones") renderConfigurar();
   if (pagina === "partido") refrescarCabina();
@@ -1120,12 +1198,12 @@ function renderConfigurar(){
   var forms = Object.keys(FORMACIONES);
   llenarSelectSimple($("cfgFormLocal"), forms, dp.form_local);
   llenarSelectSimple($("cfgFormVisitante"), forms, dp.form_visitante);
-  renderConvocatoria($("convLocal"), dp.eq_local, dp.xi_local, dp.sup_local);
-  renderConvocatoria($("convVisitante"), dp.eq_visitante, dp.xi_visitante, dp.sup_visitante);
+  renderConvocatoria($("convLocal"), dp.eq_local, dp.xi_local, dp.sup_local, "Local");
+  renderConvocatoria($("convVisitante"), dp.eq_visitante, dp.xi_visitante, dp.sup_visitante, "Visitante");
   renderCampoPrev();
-  $("headMatch").textContent = dp.eq_local + "  vs  " + dp.eq_visitante;
+  $("headMatch").textContent = dp.eq_local + " (local)  vs  " + dp.eq_visitante + " (visitante)";
 }
-function renderConvocatoria(cont, eqNombre, xi, sup){
+function renderConvocatoria(cont, eqNombre, xi, sup, rol){
   var nombres = (PLANTILLAS_EQUIPOS[eqNombre] || []).map(function(j){ return j.nombre; });
   if (!nombres.length){
     nombres = [];
@@ -1133,7 +1211,7 @@ function renderConvocatoria(cont, eqNombre, xi, sup){
   }
   cont.textContent = "";
   var h = document.createElement("h3");
-  h.textContent = "Convocatoria: " + eqNombre;
+  h.textContent = "Convocatoria: " + eqNombre + (rol ? " · " + rol : "");
   cont.appendChild(h);
   function bloque(titulo, lista){
     var cap = document.createElement("div");
@@ -1176,10 +1254,10 @@ function renderCampoPrev(){
     var d = document.createElement("div"); d.className = c[0]; campo.appendChild(d);
   });
   var nl = document.createElement("div");
-  nl.className = "eq-name"; nl.style.left = "15px"; nl.textContent = dp.eq_local;
+  nl.className = "eq-name"; nl.style.left = "15px"; nl.textContent = dp.eq_local + " (local)"; nl.title = nl.textContent;
   campo.appendChild(nl);
   var nv = document.createElement("div");
-  nv.className = "eq-name"; nv.style.right = "15px"; nv.textContent = dp.eq_visitante;
+  nv.className = "eq-name"; nv.style.right = "15px"; nv.textContent = dp.eq_visitante + " (visitante)"; nv.title = nv.textContent;
   campo.appendChild(nv);
   (FORMACIONES[dp.form_local] || []).forEach(function(xy, i){
     var f = document.createElement("div");
@@ -1234,8 +1312,19 @@ function cronoSegundos(){
   return crono.acumulado + (crono.inicio ? (Date.now() - crono.inicio) / 1000 : 0);
 }
 function minutoActualSegundos(){
-  if (fuente === "cronometro") return cronoSegundos();
-  return Math.max(0, (player.currentTime || 0) - saqueSegundos());
+  var bruto = fuente === "cronometro" ? cronoSegundos()
+    : Math.max(0, (player.currentTime || 0) - saqueSegundos());
+  /* En la 2ª parte el minuto parte de 45: un cronómetro reiniciado o
+     un vídeo solo de la segunda parte cuentan desde ahí; si la fuente
+     ya va por el 50, se respeta tal cual. */
+  return normalizarMinutoS(bruto, periodoSel);
+}
+function actualizarEtiquetaMinuto(){
+  var el = $("minutoEtiqueta");
+  if (!el) return;
+  var s = parseMinutoPartido($("minuto").value, periodoSel);
+  el.textContent = s === null ? ""
+    : periodoSel + " · " + etiquetaMinutoCortoS(s, periodoSel);
 }
 function showMsg(texto){
   var bar = $("msgBar");
@@ -1245,13 +1334,15 @@ function showMsg(texto){
 function actualizarRelojes(){
   var t = player.currentTime || 0;
   $("videoClock").textContent = mmss(t);
-  $("matchClock").textContent = mmss(Math.max(0, t - saqueSegundos()));
-  $("cronoClock").textContent = mmss(cronoSegundos());
-  if (fuente === "cronometro"){
-    if (document.activeElement !== $("minuto")) $("minuto").value = mmss(cronoSegundos());
-  } else if (!minutoManual && document.activeElement !== $("minuto")){
-    $("minuto").value = mmss(Math.max(0, t - saqueSegundos()));
+  $("matchClock").textContent = etiquetaConSegundos(
+    normalizarMinutoS(Math.max(0, t - saqueSegundos()), periodoSel), periodoSel);
+  $("cronoClock").textContent = etiquetaConSegundos(
+    normalizarMinutoS(cronoSegundos(), periodoSel), periodoSel);
+  if (document.activeElement !== $("minuto") &&
+      (fuente === "cronometro" || !minutoManual)){
+    $("minuto").value = mmss(minutoActualSegundos());
   }
+  actualizarEtiquetaMinuto();
   moverPlayhead();
 }
 setInterval(actualizarRelojes, 500);
@@ -1281,7 +1372,7 @@ $("saque").addEventListener("change", function(){
   estado.saque_s = saqueSegundos(); guardarActual();
   actualizarRelojes(); refrescarTimeline();
 });
-$("minuto").addEventListener("input", function(){ minutoManual = true; });
+$("minuto").addEventListener("input", function(){ minutoManual = true; actualizarEtiquetaMinuto(); });
 
 function setFuente(nueva){
   fuente = nueva;
@@ -1386,10 +1477,17 @@ function refrescarJugadores(sel){
 function refrescarEquipos(){
   var row = $("teamRow");
   row.textContent = "";
-  [estado.dp.eq_local, estado.dp.eq_visitante].forEach(function(equipo){
+  [[estado.dp.eq_local, "Local"], [estado.dp.eq_visitante, "Visitante"]]
+  .forEach(function(par){
+    var equipo = par[0];
     var btn = document.createElement("button");
     btn.type = "button"; btn.className = "pick";
-    btn.textContent = equipo; btn.title = equipo;
+    btn.title = equipo + " (" + par[1].toLowerCase() + ")";
+    var nombre = document.createElement("span");
+    nombre.className = "pick-nombre"; nombre.textContent = equipo;
+    var rol = document.createElement("span");
+    rol.className = "pick-rol"; rol.textContent = par[1];
+    btn.appendChild(nombre); btn.appendChild(rol);
     btn.classList.toggle("active", equipo === equipoSel);
     btn.addEventListener("click", function(){
       equipoSel = equipo; jugadorSel = "";
@@ -1402,7 +1500,15 @@ function refrescarEquipos(){
   });
 }
 document.querySelectorAll("#periodRow button").forEach(function(btn){
-  btn.addEventListener("click", function(){ periodoSel = btn.dataset.periodo; refrescarEquipos(); });
+  btn.addEventListener("click", function(){
+    periodoSel = btn.dataset.periodo;
+    estado.periodo = periodoSel; guardarActual();
+    if (minutoManual){
+      var s = parseMinutoPartido($("minuto").value, periodoSel);
+      if (s !== null) $("minuto").value = mmss(s);
+    }
+    refrescarEquipos(); actualizarRelojes();
+  });
 });
 function refrescarZonas(){
   var cont = $("zonas");
@@ -1420,9 +1526,10 @@ function refrescarZonas(){
 }
 
 function marcar(tipo, jugador, jugador2, detalle){
-  var minuto = fuente === "cronometro" ? mmss(cronoSegundos()) : $("minuto").value.trim();
-  if (parseMmss(minuto) === null){
-    showMsg("Minuto de partido no válido: usa MM:SS, por ejemplo 10:00.");
+  var minuto = fuente === "cronometro" ? mmss(minutoActualSegundos())
+    : $("minuto").value.trim();
+  if (parseMinutoPartido(minuto, periodoSel) === null){
+    showMsg("Minuto de partido no válido: usa MM:SS o el descuento, por ejemplo 10:00 o 45+2.");
     return;
   }
   if (parseMmss($("saque").value) === null){
@@ -1484,7 +1591,7 @@ $("btnUndo").addEventListener("click", function(){
   var ultimo = estado.eventos.pop();
   guardarActual();
   refrescarLista(); refrescarTimeline();
-  toast("Deshecho el último marcador (" + (ultimo.Minuto || "") + ", " +
+  toast("Deshecho el último marcador (" + etiquetaMinutoEvento(ultimo) + ", " +
         (ultimo.Evento || "") + " / " + (ultimo.Detalle || "") + ").");
 });
 function cancelarEdicion(){
@@ -1535,6 +1642,8 @@ function enmascararNoDorsales(t){
   function espacios(m){ return new Array(m.length + 1).join(" "); }
   return t
     .replace(/\bz\s*[1-9]\b/g, espacios)
+    .replace(/\b(45|90)\s*\+\s*\d{1,2}\b/g, espacios)
+    .replace(/\ba los\s+\d{1,3}\s+minutos?\b/g, espacios)
     .replace(/\bminuto\s*\d{1,3}(:[0-5]\d)?\b/g, espacios)
     .replace(/\b\d{1,3}:[0-5]\d\b/g, espacios)
     .replace(/\b\d{1,3}\s*'/g, espacios)
@@ -1615,8 +1724,28 @@ function extraerEquipo(t){
       actores[eq] = true;
     });
   });
-  if (/\blocal(es)?\b/.test(t) || /\bde casa\b/.test(t)) actores[equipos[0]] = true;
-  if (/\bvisitante(s)?\b/.test(t)) actores[equipos[1]] = true;
+  /* Referencias por rol: «local», «los de casa», «visitante», «los de
+     fuera»… Con «al/contra» delante es el rival: «gol al local» lo
+     marca el visitante. */
+  function referencia(patron){
+    var re = new RegExp(patron, "g"), m, actor = false, rival = false;
+    while ((m = re.exec(t)) !== null){
+      var antes = t.slice(Math.max(0, m.index - 18), m.index);
+      if (/\b(al|contra( el| la| los| las)?)\s*$/.test(antes)) rival = true;
+      else actor = true;
+    }
+    return { actor: actor, rival: rival };
+  }
+  var refLocal = referencia(
+    "\\b(local|locales|anfitrion|anfitriones|casero|caseros)\\b" +
+    "|\\b(los |las |equipo )?de casa\\b");
+  var refVisitante = referencia(
+    "\\b(visitante|visitantes|forastero|forasteros)\\b" +
+    "|\\b(los |las |equipo )?de fuera\\b");
+  if (refLocal.actor) actores[equipos[0]] = true;
+  if (refLocal.rival) actores[equipos[1]] = true;
+  if (refVisitante.actor) actores[equipos[1]] = true;
+  if (refVisitante.rival) actores[equipos[0]] = true;
   var lista = Object.keys(actores);
   if (lista.length === 1) return { equipo: lista[0], ambiguo: false };
   return { equipo: null, ambiguo: lista.length > 1 };
@@ -1645,13 +1774,29 @@ function extraerPeriodo(t){
     return "2ª Parte";
   return null;
 }
-function extraerMinuto(t){
-  var m = /\bminuto\s*(\d{1,3})(?::([0-5]\d))?\b/.exec(t) ||
-          /\b(\d{1,3}):([0-5]\d)\b/.exec(t) ||
-          /\b(\d{1,3})\s*'/.exec(t);
-  if (!m) return null;
-  var total = Number(m[1]) * 60 + (m[2] ? Number(m[2]) : 0);
-  return total <= 120 * 60 ? total : null;
+function extraerMinuto(t, periodo){
+  periodo = periodo || extraerPeriodo(t) || periodoSel;
+  var m = /\b(45|90)\s*\+\s*(\d{1,2})\b/.exec(t);
+  if (m) return Number(m[1]) * 60 + Number(m[2]) * 60;
+  m = /\bminuto\s*(\d{1,3})(?::([0-5]\d))?\b/.exec(t) ||
+      /\ba los\s+(\d{1,3})\s+minutos?\b/.exec(t) ||
+      /\b(\d{1,3}):([0-5]\d)\b/.exec(t) ||
+      /\b(\d{1,3})\s*'/.exec(t);
+  if (m){
+    var total = Number(m[1]) * 60 + (m[2] ? Number(m[2]) : 0);
+    if (total > 120 * 60) return null;
+    /* «minuto 47» en la 2ª parte es el 47; «minuto 2» en la 2ª parte
+       es el segundo minuto de esa parte, el 47. En la 1ª, pasado el
+       45 es descuento y se mostrará 45+X. */
+    return normalizarMinutoS(total, periodo);
+  }
+  if (/\b(descuento|anadido|tiempo extra)\b/.test(t)){
+    var fin = finPeriodoS(periodo);
+    if (periodo === periodoSel && minutoActualSegundos() > fin)
+      return minutoActualSegundos();
+    return fin + 60;
+  }
+  return null;
 }
 var PATRONES_ACCION = [
   ["roja", /\b(segunda amarilla|doble amarilla|tarjeta roja|roja|expulsado|expulsion)\b/g],
@@ -1747,7 +1892,7 @@ function interpretarFrase(frase){
   var globalM = extraerMenciones(t, info, globalEq.equipo);
   var globalZona = extraerZona(t);
   var periodo = extraerPeriodo(t) || periodoSel;
-  var minutoS = extraerMinuto(t);
+  var minutoS = extraerMinuto(t, periodo);
   var busqueda = buscarAcciones(t);
   var acciones = busqueda.acciones;
   /* «sale el 7, entra el 14» es un cambio aunque no se diga «cambio» */
@@ -1765,17 +1910,19 @@ function interpretarFrase(frase){
   if (globalM.ambiguoNombre && !hayDorsal)
     return { ok: false, ia: true,
              motivo: "Ese nombre puede ser de dos jugadores; di también el dorsal." };
+  var minutoFuenteS = fuente === "cronometro" ? minutoActualSegundos()
+    : parseMinutoPartido($("minuto").value, periodo);
   var minuto = minutoS !== null ? mmss(minutoS)
-    : (fuente === "cronometro" ? mmss(cronoSegundos()) : $("minuto").value.trim());
-  if (parseMmss(minuto) === null)
-    return { ok: false, motivo: "Minuto de partido no válido: usa MM:SS, por ejemplo 10:00." };
+    : (minutoFuenteS !== null ? mmss(minutoFuenteS) : "");
+  if (parseMinutoPartido(minuto, periodo) === null)
+    return { ok: false, motivo: "Minuto de partido no válido: usa MM:SS o el descuento, por ejemplo 10:00 o 45+2." };
   if (parseMmss($("saque").value) === null)
     return { ok: false, motivo: "Saque no válido: usa MM:SS, por ejemplo 02:30." };
   var tiempoVideo = fuente === "cronometro" ? null
     : (minutoS !== null ? saqueSegundos() + minutoS
        : (player.currentSrc ? Math.round(player.currentTime || 0) : null));
   var segs = segmentosDe(t);
-  var marcadores = [];
+  var marcadores = [], avisos = [];
   for (var i = 0; i < acciones.length; i++){
     var accion = acciones[i], tipo = accion.tipo;
     var seg = segs.filter(function(s){ return accion.ini >= s.ini && accion.ini < s.fin; })[0] ||
@@ -1838,6 +1985,14 @@ function interpretarFrase(frase){
       } else if (equipo === equipoSel) {
         jugador = jugadorSel || null;
       }
+      if (REQUIERE_JUGADOR[tipo] && !jugador && equipoExplicito){
+        /* «gol del local» sin dorsal: se registra en el equipo dicho
+           con su primer titular y se avisa en la tarjeta para que se
+           corrija si fue otro. */
+        jugador = convocatoriaTxt(equipo).xi[0] || null;
+        if (jugador) avisos.push("Sin dorsal en la frase: se ha puesto a " +
+          jugador + " (" + equipo + "); edítalo en el registro si fue otro.");
+      }
       if (REQUIERE_JUGADOR[tipo] && !jugador)
         return { ok: false, motivo: "No sé qué jugador es; añade el dorsal, por ejemplo «gol del 9»." };
     }
@@ -1849,7 +2004,7 @@ function interpretarFrase(frase){
       tiempoVideo: tiempoVideo
     });
   }
-  return { ok: true, marcadores: marcadores };
+  return { ok: true, marcadores: marcadores, avisos: avisos };
 }
 
 /* Tarjeta de confirmación del chat, con deshacer exacto. */
@@ -1915,7 +2070,8 @@ function registrarMarcadoresChat(marcadores, avisos){
       " · " + ev.Equipo +
       (ev.Jugador ? " · " + ev.Jugador : "") +
       (ev.Receptor ? " → " + ev.Receptor : "") +
-      (ev.Zona ? " · " + ev.Zona : "") + " · " + ev.Minuto;
+      (ev.Zona ? " · " + ev.Zona : "") + " · " + etiquetaMinutoEvento(ev) +
+      " (" + periodoEvento(ev) + ")";
     lista.appendChild(li);
   });
   var nodos = [lista];
@@ -1959,8 +2115,7 @@ var ETIQUETAS_IA = {
 };
 function contextoIA(){
   var dp = estado.dp;
-  var minuto = fuente === "cronometro" ? mmss(cronoSegundos())
-    : $("minuto").value.trim();
+  var minuto = etiquetaConSegundos(minutoActualSegundos(), periodoSel);
   function plantilla(eq){
     var conv = convocatoriaTxt(eq);
     return conv.xi.concat(conv.suplentes).join(", ");
@@ -1978,6 +2133,14 @@ function contextoIA(){
       return "- " + t + ": " + ETIQUETAS_IA[t];
     }).join("\n"),
     "",
+    "Contexto del partido:",
+    "- Equipo local: " + dp.eq_local +
+      " (también «el local», «los de casa» o «el anfitrión»).",
+    "- Equipo visitante: " + dp.eq_visitante +
+      " (también «el visitante», «los de fuera» o «el forastero»).",
+    "- Cada parte dura 45 minutos: 1ª parte del 0 al 45, con descuento",
+    "  45+X; 2ª parte del 45 al 90, con descuento 90+X.",
+    "- Parte actual: " + periodoSel + ". Minuto actual: " + minuto + ".",
     "Equipos del partido (usa el nombre exacto):",
     "- Local: " + dp.eq_local,
     "- Visitante: " + dp.eq_visitante,
@@ -1993,17 +2156,20 @@ function contextoIA(){
     "  Z9: ataque derecho",
     "En el campo «zona» pon solo el código (Z1 a Z9) o null.",
     "",
-    "Contexto actual: periodo " + periodoSel + ", minuto " + minuto + ".",
-    "Selección actual del panel: equipo " + equipoSel +
-      ", jugador " + (jugadorSel || "ninguno") + ", zona " + zonaSel + ".",
+    "Selección actual del panel: equipo " + equipoSel + " (" +
+      (equipoSel === dp.eq_local ? "local" : "visitante") +
+      "), jugador " + (jugadorSel || "ninguno") + ", zona " + zonaSel + ".",
     "",
     "Reglas de salida:",
     "- Responde solo con JSON: {\"marcadores\":[{\"accion\":...,",
     "  \"equipo\":...,\"dorsal\":...,\"dorsal2\":...,\"zona\":...,",
     "  \"periodo\":...,\"detalle\":...}]}",
-    "- «equipo»: nombre exacto de uno de los dos equipos. Si la frase no",
-    "  dice de quién es la acción, usa el equipo seleccionado: " + equipoSel + ".",
-    "  Ojo: «gol al X» es gol del rival de X, no de X.",
+    "- «equipo»: nombre exacto de uno de los dos equipos. «Local»,",
+    "  «los de casa» y «anfitrión» son " + dp.eq_local + "; «visitante»,",
+    "  «los de fuera» y «forastero» son " + dp.eq_visitante + ". Si la",
+    "  frase no dice de quién es la acción, usa el equipo seleccionado: " +
+      equipoSel + ".",
+    "  Ojo: «gol al X» o «gol al local» es gol del rival, no de X.",
     "- «dorsal»: número del jugador solo si la frase lo dice o nombra a",
     "  un jugador de la plantilla sin ambigüedad; si no, null. Nunca",
     "  pongas un dorsal que no esté en la plantilla de ese equipo.",
@@ -2064,10 +2230,14 @@ function validarRespuestaIA(datos, frase){
   else if (datos && Array.isArray(datos.marcadores)) lista = datos.marcadores;
   if (!lista || !lista.length) return null;
   var info = jugadoresInfo();
-  var minutoS = extraerMinuto(normTxt(frase || ""));
+  var tFrase = normTxt(frase || "");
+  var minutoS = extraerMinuto(tFrase, extraerPeriodo(tFrase) || periodoSel);
+  var minutoFuenteS = fuente === "cronometro" ? minutoActualSegundos()
+    : parseMinutoPartido($("minuto").value, periodoSel);
   var minuto = minutoS !== null ? mmss(minutoS)
-    : (fuente === "cronometro" ? mmss(cronoSegundos()) : $("minuto").value.trim());
-  if (parseMmss(minuto) === null || parseMmss($("saque").value) === null)
+    : (minutoFuenteS !== null ? mmss(minutoFuenteS) : "");
+  if (parseMinutoPartido(minuto, periodoSel) === null ||
+      parseMmss($("saque").value) === null)
     return null;
   var tiempoVideo = fuente === "cronometro" ? null
     : (minutoS !== null ? saqueSegundos() + minutoS
@@ -2238,7 +2408,7 @@ function enviarChat(){
      frase se queda en el campo. */
   var r = interpretarFrase(frase);
   if (r.ok){
-    var reg = registrarMarcadoresChat(r.marcadores, []);
+    var reg = registrarMarcadoresChat(r.marcadores, r.avisos || []);
     if (reg.ok) $("chatInput").value = "";
     else feedbackChatError(reg.motivo);
     return;
@@ -2350,9 +2520,12 @@ function editarMarcador(ev){
     player.currentTime = ev.Tiempo_video_s;
   }
   actualizarRelojes();
-  $("minuto").value = ev.Minuto || "00:00";
+  var segEv = segEvento(ev);
+  $("minuto").value = segEv !== null ? mmss(segEv) : (ev.Minuto || "00:00");
   minutoManual = true;
-  var texto = "✏️ Editando marcador (ID " + ev.ID + ", " + ev.Minuto + ", " +
+  actualizarEtiquetaMinuto();
+  var texto = "✏️ Editando marcador (ID " + ev.ID + ", " +
+    etiquetaMinutoEvento(ev) + ", " + periodoEvento(ev) + ", " +
     ev.Evento + " / " + ev.Detalle + ", " + ev.Equipo +
     "). Corrige lo que haga falta y pulsa el botón del tipo para guardar.";
   if (typeof ev.Tiempo_video_s !== "number")
@@ -2370,7 +2543,8 @@ function refrescarLista(){
   lista.textContent = "";
   var marcadores = marcadoresOrdenados();
   var equipos = [estado.dp.eq_local, estado.dp.eq_visitante];
-  $("scoreTeams").textContent = equipos.join("  vs  ");
+  $("scoreTeams").textContent = equipos[0] + " (local)  vs  " + equipos[1] + " (visitante)";
+  $("scoreTeams").title = $("scoreTeams").textContent;
   var goles = equipos.map(function(eq){
     return marcadores.filter(function(ev){ return tipoDeEvento(ev) === "gol" && ev.Equipo === eq; }).length;
   });
@@ -2389,13 +2563,13 @@ function refrescarLista(){
     var li = document.createElement("li");
     li.className = "cat-" + (CAT_DE_TIPO[tipoDeEvento(ev)] || "cambios");
     var dot = document.createElement("span"); dot.className = "dot";
-    var t = document.createElement("span"); t.className = "t"; t.textContent = ev.Minuto;
+    var t = document.createElement("span"); t.className = "t"; t.textContent = etiquetaMinutoEvento(ev); t.title = periodoEvento(ev);
     var b = document.createElement("span"); b.className = "b";
     var ttl = document.createElement("div");
     ttl.className = "ttl"; ttl.textContent = ev.Evento + " / " + ev.Detalle; ttl.title = ttl.textContent;
     var sub = document.createElement("div");
     sub.className = "sub";
-    sub.textContent = [ev.Jugador || "—", ev.Equipo, ev.Zona || "", ev.Nota || ""]
+    sub.textContent = [periodoEvento(ev), ev.Jugador || "—", ev.Equipo, ev.Zona || "", ev.Nota || ""]
       .filter(Boolean).join(" · ");
     sub.title = sub.textContent;
     b.appendChild(ttl); b.appendChild(sub);
@@ -2431,7 +2605,7 @@ function calcularDuracion(){
   if (player.duration && isFinite(player.duration))
     dur = Math.max(dur, player.duration - saqueSegundos());
   estado.eventos.forEach(function(ev){
-    var s = parseMmss(ev.Minuto);
+    var s = segEvento(ev);
     if (s !== null) dur = Math.max(dur, s + 300);
   });
   return Math.min(dur, 120 * 60);
@@ -2453,28 +2627,44 @@ function refrescarTimeline(){
   tlDuracion = calcularDuracion();
   var axis = $("tlAxis");
   axis.textContent = "";
-  for (var m = 0; m * 60 <= tlDuracion; m += 10){
+  [0, 15, 30, 45, 60, 75, 90].forEach(function(m){
+    if (m * 60 > tlDuracion) return;
     var span = document.createElement("span");
     span.textContent = m + "'";
     span.style.left = "calc(100% * " + (m * 60 / tlDuracion) + ")";
     axis.appendChild(span);
+  });
+  if (tlDuracion > 90 * 60){
+    var spanDesc = document.createElement("span");
+    spanDesc.textContent = "90+";
+    spanDesc.style.left = "calc(100% * " +
+      (Math.min(tlDuracion, 95 * 60) / tlDuracion) + ")";
+    axis.appendChild(spanDesc);
   }
   var lanes = $("tlLanes");
   lanes.textContent = "";
-  [estado.dp.eq_local, estado.dp.eq_visitante].forEach(function(equipo){
+  [[estado.dp.eq_local, "Local"], [estado.dp.eq_visitante, "Visitante"]]
+  .forEach(function(par){
+    var equipo = par[0];
     var lane = document.createElement("div");
     lane.className = "tl-lane";
     lane.title = "Clic para saltar a ese momento del vídeo";
     var nombre = document.createElement("span");
     nombre.className = "lane-name";
-    nombre.textContent = equipo; nombre.title = equipo;
+    nombre.title = equipo + " (" + par[1].toLowerCase() + ")";
+    var nombreEq = document.createElement("span");
+    nombreEq.className = "lane-eq"; nombreEq.textContent = equipo;
+    var nombreRol = document.createElement("small");
+    nombreRol.textContent = par[1];
+    nombre.appendChild(nombreEq); nombre.appendChild(nombreRol);
     lane.appendChild(nombre);
-    for (var m = 0; m * 60 <= tlDuracion; m += 10){
+    [0, 15, 30, 45, 60, 75, 90].forEach(function(m){
+      if (m * 60 > tlDuracion) return;
       var grid = document.createElement("div");
       grid.className = m === 45 ? "tl-half" : "tl-grid";
       grid.style.left = xEnCarril(m * 60);
       lane.appendChild(grid);
-    }
+    });
     var mitad = document.createElement("div");
     mitad.className = "tl-half";
     mitad.style.left = xEnCarril(45 * 60);
@@ -2484,23 +2674,28 @@ function refrescarTimeline(){
     lane.appendChild(playhead);
     marcadoresOrdenados().filter(function(ev){ return ev.Equipo === equipo; })
       .forEach(function(ev){
-        var s = parseMmss(ev.Minuto);
+        var s = segEvento(ev);
         if (s === null) return;
         var tick = document.createElement("button");
         tick.type = "button";
         tick.className = "tl-tick cat-" + (CAT_DE_TIPO[tipoDeEvento(ev)] || "cambios") +
                          (tipoDeEvento(ev) === "gol" ? " gol" : "");
         tick.style.left = xEnCarril(s);
-        tick.title = ev.Minuto + " · " + ev.Evento + " / " + ev.Detalle +
+        tick.title = etiquetaMinutoEvento(ev) + " · " + periodoEvento(ev) +
+                     " · " + ev.Evento + " / " + ev.Detalle +
                      (ev.Jugador ? " · " + ev.Jugador : "") + " · " + ev.Equipo;
         tick.addEventListener("click", function(e){
           e.stopPropagation();
           if (typeof ev.Tiempo_video_s === "number"){
             irAMarcador(ev);
           } else {
-            $("minuto").value = ev.Minuto;
+            periodoSel = periodoEvento(ev);
+            refrescarEquipos();
+            $("minuto").value = mmss(s);
             minutoManual = true;
-            showMsg("Marcador de cronómetro (" + ev.Minuto + "): no tiene tiempo de vídeo al que saltar.");
+            actualizarEtiquetaMinuto();
+            showMsg("Marcador de cronómetro (" + etiquetaMinutoEvento(ev) +
+                    "): no tiene tiempo de vídeo al que saltar.");
           }
         });
         lane.appendChild(tick);
@@ -2512,6 +2707,11 @@ function refrescarTimeline(){
       var ancho = rect.width - n;
       if (x < 0 || ancho <= 0) return;
       var segundos = Math.max(0, Math.min(tlDuracion, x / ancho * tlDuracion));
+      if (segundos < 45 * 60 && periodoSel !== "1ª Parte"){
+        periodoSel = "1ª Parte"; refrescarEquipos();
+      } else if (segundos >= 50 * 60 && periodoSel !== "2ª Parte"){
+        periodoSel = "2ª Parte"; refrescarEquipos();
+      }
       if (player.currentSrc){
         setFuente("video");
         minutoManual = false;
@@ -2520,6 +2720,7 @@ function refrescarTimeline(){
       } else {
         $("minuto").value = mmss(segundos);
         minutoManual = true;
+        actualizarEtiquetaMinuto();
       }
     });
     lanes.appendChild(lane);
@@ -2562,13 +2763,15 @@ function marcadoresDesdeEventos(eventos, equipos){
   var marcadores = [], nSinTipo = 0;
   eventos.forEach(function(ev){
     var tipo = tipoDeEvento(ev);
-    var minutoS = parseMmss(ev.Minuto || "00:00");
+    var minutoS = segEvento(ev);
     if (!tipo || minutoS === null || equipos.indexOf(ev.Equipo) < 0){
       nSinTipo++; return;
     }
     marcadores.push({
-      tipo: tipo, equipo: ev.Equipo, minuto: mmss(minutoS), minuto_s: minutoS,
-      periodo: ev.Periodo || "1ª Parte", jugador: ev.Jugador || null,
+      tipo: tipo, equipo: ev.Equipo,
+      minuto: etiquetaMinutoS(minutoS, periodoEvento(ev)), minuto_s: minutoS,
+      orden: claveOrdenEvento(ev),
+      periodo: periodoEvento(ev), jugador: ev.Jugador || null,
       jugador_2: ev.Receptor || null, zona: ev.Zona || null,
       detalle: ev.Detalle || null, id: Number(ev.ID) || 0
     });
@@ -2599,23 +2802,31 @@ function analiticaPartido(eventos, dp){
     ["Paradas", porEquipo[local].parada, porEquipo[visitante].parada]
   ].map(function(f){ return { etiqueta: f[0], local: f[1], visitante: f[2] }; });
 
-  var hayDescuento = marcadores.some(function(m){ return m.minuto_s >= 90 * 60; });
-  var nTramos = hayDescuento ? 7 : 6;
-  var momento = [];
-  for (var i = 0; i < nTramos; i++){
-    var ini = i * 15 * 60, fin = (i + 1) * 15 * 60;
-    var fila = { etiqueta: i < 6 ? (i * 15) + "–" + ((i + 1) * 15) + "'" : "90+'",
-                 local: 0, visitante: 0, local_tiros: 0, visitante_tiros: 0 };
-    marcadores.forEach(function(m){
-      if (m.tipo === "sustitucion" || !(ini <= m.minuto_s && m.minuto_s < fin)){
-        if (!(i === 6 && m.minuto_s >= ini && m.tipo !== "sustitucion")) return;
-      }
-      var lado = m.equipo === local ? "local" : "visitante";
-      fila[lado]++;
-      if (["gol", "tiro_puerta", "tiro_fuera"].indexOf(m.tipo) >= 0) fila[lado + "_tiros"]++;
-    });
-    momento.push(fila);
+  /* Tramos de partido reales: el descuento de la 1ª parte cuenta en
+     30–45+ y el de la 2ª en 75–90+, según el periodo del marcador. */
+  var etiquetasTramo = ["0–15'", "15–30'", "30–45+'",
+                        "45–60'", "60–75'", "75–90+'"];
+  var nTramos = etiquetasTramo.length;
+  function tramoDe(m){
+    if (m.periodo === "1ª Parte")
+      return m.minuto_s < 45 * 60
+        ? Math.min(2, Math.floor(m.minuto_s / (15 * 60))) : 2;
+    return m.minuto_s < 90 * 60
+      ? 3 + Math.min(2, Math.floor(Math.max(0, m.minuto_s - 45 * 60) / (15 * 60)))
+      : 5;
   }
+  var momento = etiquetasTramo.map(function(etiqueta){
+    return { etiqueta: etiqueta, local: 0, visitante: 0,
+             local_tiros: 0, visitante_tiros: 0 };
+  });
+  marcadores.forEach(function(m){
+    if (m.tipo === "sustitucion") return;
+    var fila = momento[tramoDe(m)];
+    var lado = m.equipo === local ? "local" : "visitante";
+    fila[lado]++;
+    if (["gol", "tiro_puerta", "tiro_fuera"].indexOf(m.tipo) >= 0)
+      fila[lado + "_tiros"]++;
+  });
   var eficiencia = {}, balonParado = {}, disciplina = {}, destacados = {}, goles = {};
   equipos.forEach(function(eq){
     var total = tiros(eq), puerta = aPuerta(eq), g = porEquipo[eq].gol;
@@ -2637,8 +2848,7 @@ function analiticaPartido(eventos, dp){
     var porTramo = [];
     for (var j = 0; j < nTramos; j++) porTramo.push(0);
     marcadores.forEach(function(m){
-      if (m.equipo === eq && m.tipo === "falta")
-        porTramo[Math.min(Math.floor(m.minuto_s / (15 * 60)), nTramos - 1)]++;
+      if (m.equipo === eq && m.tipo === "falta") porTramo[tramoDe(m)]++;
     });
     disciplina[eq] = { amarillas: porEquipo[eq].amarilla, rojas: porEquipo[eq].roja,
                        faltas: porEquipo[eq].falta, faltas_por_tramo: porTramo };
@@ -2671,9 +2881,12 @@ function analiticaPartido(eventos, dp){
     });
     destacados[eq] = ordenados.slice(0, 5);
     goles[eq] = marcadores.slice()
-      .sort(function(a, b){ return a.minuto_s - b.minuto_s; })
+      .sort(function(a, b){ return a.orden - b.orden; })
       .filter(function(m){ return m.tipo === "gol" && m.equipo === eq; })
-      .map(function(m){ return { minuto: Math.floor(m.minuto_s / 60) + "'", jugador: m.jugador || "" }; });
+      .map(function(m){
+        return { minuto: etiquetaMinutoCortoS(m.minuto_s, m.periodo),
+                 jugador: m.jugador || "" };
+      });
   });
   var marcador = {};
   marcador[local] = porEquipo[local].gol;
@@ -2738,7 +2951,7 @@ function mapaTirosHTML(eventos, dp){
     puntos += '<circle cx="' + x.toFixed(1) + '" cy="' + (68 - yy).toFixed(1) +
       '" r="2.1" fill="' + (colores[det] || "#9E9E9E") + '" stroke="' +
       (borde[ev.Equipo] || "#9DB1CC") + '" stroke-width="0.7"><title>' +
-      esc(ev.Minuto + " · " + det + " · " + (ev.Jugador || "") + " · " + ev.Equipo) + "</title></circle>";
+      esc(etiquetaMinutoEvento(ev) + " · " + det + " · " + (ev.Jugador || "") + " · " + ev.Equipo) + "</title></circle>";
     n++;
   });
   if (!n) return { html: "", nota: "Los tiros registrados no tienen una zona Z1-Z9 válida." };
@@ -2911,7 +3124,8 @@ function momentoChartHTML(a, dp){
   });
   s += '<line x1="8" y1="' + base + '" x2="' + (W - 8) + '" y2="' + base + '" stroke="currentColor" stroke-opacity="0.3"/>';
   return s + "</svg>" +
-    '<p class="hint">Azul: ' + esc(dp.eq_local) + " · Claro: " + esc(dp.eq_visitante) + "</p>";
+    '<p class="hint">Azul: ' + esc(dp.eq_local) + " (local) · Claro: " +
+    esc(dp.eq_visitante) + " (visitante)</p>";
 }
 
 function bloqueGuardadosHTML(conEventos){
@@ -3092,10 +3306,10 @@ function renderResultados(){
   if (mFecha) fechaTxt = mFecha[3] + "/" + mFecha[2] + "/" + mFecha[1];
 
   var html = '<div class="card glass"><div class="score-grid">' +
-    "<div><div class=\"team\">" + esc(local) + '</div><div class="goals">' + golesHTML(local) + "</div></div>" +
+    "<div><div class=\"team\">" + esc(local) + '</div><div class="team-rol">Local</div><div class="goals">' + golesHTML(local) + "</div></div>" +
     '<div><div class="big">' + a.marcador[local] + "<i>–</i>" + a.marcador[visitante] + "</div>" +
     '<div class="meta">' + esc(dp.competicion) + " · " + esc(dp.descripcion) + " · " + esc(fechaTxt) + "</div></div>" +
-    "<div><div class=\"team\">" + esc(visitante) + '</div><div class="goals">' + golesHTML(visitante) + "</div></div>" +
+    "<div><div class=\"team\">" + esc(visitante) + '</div><div class="team-rol">Visitante</div><div class="goals">' + golesHTML(visitante) + "</div></div>" +
     "</div></div>";
   if (a.n_sin_tipo)
     html += '<p class="hint" style="margin:-6px 4px 14px">' + a.n_sin_tipo +
@@ -3112,10 +3326,10 @@ function renderResultados(){
   }).join("");
   html += '<div class="res-cols"><div class="card glass"><h3 class="card-t">Comparativa</h3>' +
     filasComp +
-    '<p class="note">Azul: ' + esc(local) + " · Blanco: " + esc(visitante) +
+    '<p class="note">Azul: ' + esc(local) + " (local) · Blanco: " + esc(visitante) + " (visitante)" +
     ". Tiros a puerta incluye los goles.</p></div>" +
     '<div class="card glass"><h3 class="card-t">Momento del partido</h3>' +
-    '<p class="note">Acciones registradas por tramo de 15 minutos, sin contar sustituciones.</p>' +
+    '<p class="note">Acciones por tramo de partido (0–15′, 15–30′, 30–45+′, 45–60′, 60–75′, 75–90+′), sin contar sustituciones.</p>' +
     momentoChartHTML(a, dp) + "</div></div>";
 
   var bloquesEf = [local, visitante].map(function(eq){
@@ -3129,7 +3343,7 @@ function renderResultados(){
   }).join("");
   function tablaBloque(titulo, filas, extra){
     return '<div class="card glass"><h3 class="card-t">' + titulo + "</h3>" +
-      '<table class="mv"><tr><th></th><th>' + esc(local) + "</th><th>" + esc(visitante) + "</th></tr>" +
+      '<table class="mv"><tr><th></th><th>' + esc(local) + " (local)</th><th>" + esc(visitante) + " (visitante)</th></tr>" +
       filas.map(function(f){
         return "<tr><td>" + f[0] + '</td><td class="num">' + f[1] + '</td><td class="num">' + f[2] + "</td></tr>";
       }).join("") + "</table>" + extra + "</div>";
@@ -3220,8 +3434,12 @@ function renderEditor(){
   var html = "<tr>" + COLUMNAS_EDITOR.map(function(c){ return "<th>" + c + "</th>"; }).join("") + "<th></th></tr>";
   estado.eventos.forEach(function(ev, idx){
     html += "<tr>" + COLUMNAS_EDITOR.map(function(c){
+      var valor = c === "Minuto" ? etiquetaMinutoEvento(ev)
+        : (ev[c] == null ? "" : ev[c]);
       return '<td data-col="' + c + '"><input type="text" data-fila="' + idx + '" data-col="' + c +
-             '" value="' + esc(ev[c] == null ? "" : ev[c]) + '" aria-label="' + c + '" /></td>';
+             '" value="' + esc(valor) + '" aria-label="' + c + '"' +
+             (c === "Minuto" ? ' title="MM:SS o descuento, por ejemplo 45+2"' : "") +
+             " /></td>";
     }).join("") +
     '<td><button type="button" class="icon-btn" data-borrar="' + idx +
     '" title="Borrar esta fila">🗑️</button></td></tr>';
@@ -3234,8 +3452,12 @@ function renderEditor(){
       ev[input.dataset.col] = input.value === "" && ["Zona", "Jugador", "Receptor"].indexOf(input.dataset.col) >= 0
         ? null : input.value;
       if (input.dataset.col === "Minuto"){
-        var s = parseMmss(input.value);
+        var s = parseMinutoPartido(input.value, ev.Periodo);
         if (s !== null){ ev.Minuto = mmss(s); ev.Minuto_s = s; }
+      }
+      if (input.dataset.col === "Periodo"){
+        var s2 = segEvento(ev);
+        if (s2 !== null){ ev.Minuto = mmss(s2); ev.Minuto_s = s2; }
       }
       guardarActual();
       var abierto = $("editorDetalles") && $("editorDetalles").open;
