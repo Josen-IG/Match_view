@@ -284,6 +284,35 @@
   .botonera button.b-ataque{ border-color:color-mix(in srgb, var(--acc) 55%, transparent); }
   .botonera button.b-defensa{ border-color:color-mix(in srgb, var(--green) 55%, transparent); }
   .botonera button.b-disciplina{ border-color:color-mix(in srgb, var(--amber) 60%, transparent); }
+
+  /* ---------- Registro por chat (debajo de «Registrar acción») ---------- */
+  .chat-reg{ margin-bottom:13px; }
+  .chat-row{ display:flex; gap:7px; align-items:stretch; }
+  .chat-row input[type="text"]{
+    flex:1; min-width:0; min-height:44px; border-radius:999px;
+    padding:9px 16px; font-size:16px;
+  }
+  .chat-row .chat-mic{ width:44px; height:44px; min-height:44px; font-size:1.05rem; }
+  .chat-row .chat-mic.escuchando{
+    background:linear-gradient(180deg,#ff6961,var(--red)); color:#fff;
+    border-color:rgba(255,255,255,.4);
+    box-shadow:0 0 0 5px color-mix(in srgb, var(--red) 28%, transparent);
+  }
+  .chat-row .chat-send{ flex:none; min-height:44px; padding:9px 18px; }
+  .chat-feedback{
+    margin-top:9px; padding:10px 13px; border-radius:16px; font-size:.88rem;
+    background:linear-gradient(135deg, rgba(255,255,255,.22), rgba(255,255,255,.04) 55%), var(--glass-soft);
+    -webkit-backdrop-filter:blur(14px) saturate(170%); backdrop-filter:blur(14px) saturate(170%);
+    border:1px solid var(--line);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.45);
+  }
+  .chat-feedback[hidden]{ display:none; }
+  .chat-feedback.error{ border-color:color-mix(in srgb, var(--amber) 65%, transparent); }
+  .chat-feedback ul{ margin:0; padding:0; list-style:none; }
+  .chat-feedback li{ padding:2px 0; }
+  .chat-feedback .fb-acciones{ display:flex; gap:8px; margin-top:8px; }
+  .chat-feedback .fb-acciones button{ min-height:36px; padding:5px 14px; font-size:.86rem; }
+  .chat-feedback .fb-aviso{ color:var(--mut); margin-top:5px; }
   .row2{ display:grid; grid-template-columns:1fr 1fr; gap:9px; }
   .field{ margin-bottom:8px; }
   .side select, .side input[type="text"]{ min-height:40px; }
@@ -567,6 +596,18 @@
         </section>
         <section>
           <div class="panel-head"><h2>⚡ Registrar acción</h2></div>
+          <div class="chat-reg">
+            <div class="chat-row">
+              <input type="text" id="chatInput" autocomplete="off" enterkeyhint="send"
+                aria-label="Registrar acción escribiendo o dictando"
+                placeholder="Escribe o dicta: córner del San Miguel, lo saca el 7" />
+              <button type="button" class="icon-btn chat-mic" id="chatMic"
+                title="Dictar por voz" aria-label="Dictar por voz">🎙️</button>
+              <button type="button" class="btn-primary chat-send" id="chatSend">Registrar</button>
+            </div>
+            <p class="hint" id="chatHint">Prueba: «gol del 13 en Z5» · «falta del 4, amarilla». Lo que no digas usa la selección del panel.</p>
+            <div class="chat-feedback" id="chatFeedback" role="status" hidden></div>
+          </div>
           <div id="botonera"></div>
         </section>
         <section>
@@ -1451,6 +1492,531 @@ function cancelarEdicion(){
   $("editBanner").classList.remove("show");
 }
 $("cancelEdit").addEventListener("click", cancelarEdicion);
+
+/* ---------- Registro por chat (reglas locales en español) ----------
+   El chat vive justo debajo de «Registrar acción», encima de la botonera,
+   que sigue intacta. Traduce la frase con reglas en español (gratis, al
+   instante, sin internet) contra los 14 tipos, las convocatorias del
+   partido y las zonas Z1-Z9; lo no mencionado usa la selección actual
+   del panel y el minuto actual, igual que los botones. Si la frase no
+   se entiende o es ambigua no se registra nada a ciegas: aviso claro
+   con un ejemplo válido. La interpretación (interpretarFrase) va
+   separada del registro para poder enchufar más adelante una IA para
+   frases complejas sin tocar el resto. */
+function normTxt(s){
+  return String(s == null ? "" : s).toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/ª/g, "a").replace(/º/g, "o");
+}
+var ZONA_POR_CODIGO = {};
+Object.keys(ZONAS_VALIDAS).forEach(function(z){ ZONA_POR_CODIGO[z.slice(0, 2)] = z; });
+
+function jugadoresInfo(){
+  var info = [];
+  [estado.dp.eq_local, estado.dp.eq_visitante].forEach(function(eq){
+    var conv = convocatoriaTxt(eq);
+    conv.xi.concat(conv.suplentes).forEach(function(txt){
+      var m = /^#(\d+)\s+(.*)$/.exec(txt);
+      var tokens = normTxt(m ? m[2] : txt).split(/[^a-z0-9]+/).filter(function(tok){
+        return tok.length >= 3 &&
+          ["de", "la", "los", "del", "el", "da", "do"].indexOf(tok) < 0;
+      });
+      info.push({ equipo: eq, txt: txt, dorsal: m ? Number(m[1]) : null, tokens: tokens });
+    });
+  });
+  return info;
+}
+/* Quita de la búsqueda de dorsales lo que no es un dorsal: zonas,
+   minuto mencionado y periodo («2a parte» no es el dorsal 2). */
+function enmascararNoDorsales(t){
+  function espacios(m){ return new Array(m.length + 1).join(" "); }
+  return t
+    .replace(/\bz\s*[1-9]\b/g, espacios)
+    .replace(/\bminuto\s*\d{1,3}(:[0-5]\d)?\b/g, espacios)
+    .replace(/\b\d{1,3}:[0-5]\d\b/g, espacios)
+    .replace(/\b\d{1,3}\s*'/g, espacios)
+    .replace(/\b(1a|2a|primera|segunda)\s+(parte|tiempo)\b/g, espacios)
+    .replace(/\bprimer\s+tiempo\b/g, espacios)
+    .replace(/\bsegundo\s+tiempo\b/g, espacios);
+}
+/* Menciones de jugador en un texto ya normalizado: dorsales («el 7»,
+   «#7», «dorsal 7») y nombres de la convocatoria. Si el equipo ya se
+   sabe, los nombres se buscan solo en ese equipo. */
+function extraerMenciones(t, info, equipoConocido){
+  var limpio = enmascararNoDorsales(t);
+  var menciones = [], m;
+  var re = /(?:#\s*|dorsal\s+|numero\s+|\bel\s+|\bdel\s+|\bal\s+)(\d{1,2})\b/g;
+  while ((m = re.exec(limpio)) !== null)
+    menciones.push({ pos: m.index, dorsal: Number(m[1]), jugadorTxt: null, equipo: null });
+  if (!menciones.length){
+    var re2 = /\b(\d{1,2})\b/g;
+    while ((m = re2.exec(limpio)) !== null){
+      var d = Number(m[1]);
+      if (info.some(function(j){ return j.dorsal === d; }))
+        menciones.push({ pos: m.index, dorsal: d, jugadorTxt: null, equipo: null });
+    }
+  }
+  var candidatos = [];
+  info.forEach(function(j){
+    if (equipoConocido && j.equipo !== equipoConocido) return;
+    var puntos = 0, primeraPos = null, tokenLargo = false;
+    j.tokens.forEach(function(tok){
+      var mm = new RegExp("\\b" + tok + "\\b").exec(t);
+      if (mm){
+        puntos++;
+        if (primeraPos === null || mm.index < primeraPos) primeraPos = mm.index;
+        if (tok.length >= 4) tokenLargo = true;
+      }
+    });
+    if (puntos && (tokenLargo || puntos >= 2))
+      candidatos.push({ pos: primeraPos, dorsal: j.dorsal, jugadorTxt: j.txt,
+                        equipo: j.equipo, puntos: puntos });
+  });
+  candidatos.sort(function(a, b){ return b.puntos - a.puntos || a.pos - b.pos; });
+  var aceptados = [], ambiguoNombre = false;
+  candidatos.forEach(function(c){
+    var solapado = null;
+    aceptados.forEach(function(a){ if (Math.abs(a.pos - c.pos) < 3) solapado = a; });
+    if (solapado){
+      if (solapado.puntos === c.puntos && solapado.jugadorTxt !== c.jugadorTxt)
+        ambiguoNombre = true;
+      return;
+    }
+    aceptados.push(c);
+  });
+  aceptados.forEach(function(c){
+    /* «el 7 Sanz» es una sola mención, no dos jugadores */
+    var yaDorsal = menciones.some(function(x){ return x.dorsal === c.dorsal; });
+    if (!yaDorsal) menciones.push(c);
+  });
+  menciones.sort(function(a, b){ return a.pos - b.pos; });
+  return { menciones: menciones, ambiguoNombre: ambiguoNombre };
+}
+function extraerEquipo(t){
+  var equipos = [estado.dp.eq_local, estado.dp.eq_visitante];
+  var actores = {};
+  equipos.forEach(function(eq, idx){
+    var otros = normTxt(equipos[1 - idx]).split(/[^a-z0-9]+/);
+    var tokens = normTxt(eq).split(/[^a-z0-9]+/).filter(function(tok){
+      return tok.length >= 3 && ["de", "la", "el", "futbol"].indexOf(tok) < 0 &&
+             otros.indexOf(tok) < 0;
+    });
+    tokens.forEach(function(tok){
+      var m = new RegExp("\\b" + tok + "\\b").exec(t);
+      if (!m) return;
+      var antes = t.slice(Math.max(0, m.index - 18), m.index);
+      var posActor = Math.max(antes.lastIndexOf(" del "), antes.lastIndexOf(" de "),
+                              antes.lastIndexOf(" para "));
+      var posRival = Math.max(antes.lastIndexOf(" contra "), antes.lastIndexOf(" al "));
+      if (posRival > posActor) return; /* «gol al San Miguel»: es el rival */
+      actores[eq] = true;
+    });
+  });
+  if (/\blocal(es)?\b/.test(t) || /\bde casa\b/.test(t)) actores[equipos[0]] = true;
+  if (/\bvisitante(s)?\b/.test(t)) actores[equipos[1]] = true;
+  var lista = Object.keys(actores);
+  if (lista.length === 1) return { equipo: lista[0], ambiguo: false };
+  return { equipo: null, ambiguo: lista.length > 1 };
+}
+function extraerZona(t){
+  var m = /\bz\s*([1-9])\b/.exec(t);
+  if (m) return ZONA_POR_CODIGO["Z" + m[1]];
+  if (/\b(propia area|area propia)\b/.test(t)) return ZONA_POR_CODIGO.Z2;
+  if (/\b(frontal( del area)?|en el area|dentro del area|centro del area|area rival|punto de penalti)\b/.test(t))
+    return ZONA_POR_CODIGO.Z8;
+  var vert = null, horiz = null;
+  if (/\b(defensa|defensivo|defensiva|atras)\b/.test(t)) vert = 0;
+  if (/\b(medio|mediocampo|medular|centro del campo)\b/.test(t)) vert = 1;
+  if (/\b(ataque|ofensivo|ofensiva|arriba)\b/.test(t)) vert = 2;
+  if (/\bizquierd\w*\b/.test(t)) horiz = 0;
+  if (/\b(centro|central)\b/.test(t)) horiz = 1;
+  if (/\bderech\w*\b/.test(t)) horiz = 2;
+  if (vert !== null && horiz !== null)
+    return ZONA_POR_CODIGO["Z" + (vert * 3 + horiz + 1)];
+  if (vert === 1) return ZONA_POR_CODIGO.Z5; /* «en el medio» */
+  return null;
+}
+function extraerPeriodo(t){
+  if (/\b(primera parte|1a parte|primer tiempo)\b/.test(t)) return "1ª Parte";
+  if (/\b(segunda parte|2a parte|segundo tiempo|tras el descanso|despues del descanso)\b/.test(t))
+    return "2ª Parte";
+  return null;
+}
+function extraerMinuto(t){
+  var m = /\bminuto\s*(\d{1,3})(?::([0-5]\d))?\b/.exec(t) ||
+          /\b(\d{1,3}):([0-5]\d)\b/.exec(t) ||
+          /\b(\d{1,3})\s*'/.exec(t);
+  if (!m) return null;
+  var total = Number(m[1]) * 60 + (m[2] ? Number(m[2]) : 0);
+  return total <= 120 * 60 ? total : null;
+}
+var PATRONES_ACCION = [
+  ["roja", /\b(segunda amarilla|doble amarilla|tarjeta roja|roja|expulsado|expulsion)\b/g],
+  ["amarilla", /\b(tarjeta amarilla|amarilla|amonestado|amonestacion)\b/g],
+  ["fuera_juego", /\b(fuera de juego|offside|orsai)\b/g],
+  ["tiro_puerta", /\b((tiro|disparo|remate|chut\w*|tira|dispara|remata)\s+(a puerta|entre palos|a porteria)|a puerta|entre palos)\b/g],
+  ["tiro_fuera", /\b((tiro|disparo|remate|chut\w*|tira|dispara|remata)\s+(fuera|desviado|alto)|se\s+(va|fue|marcha)\s+(fuera|alto|desviado)|al\s+(palo|poste|larguero)|desviado)\b/g],
+  ["corner", /\b(corner|tiro de esquina|saque de esquina|de esquina)\b/g],
+  ["centro", /\b(pase de la muerte|centro|centra|centrado|cuelga)\b/g],
+  ["gol", /\b(golazo|gol|marca|anota|la mete)\b/g],
+  ["falta", /\b(falta|penalti|penalty|tiro libre|infraccion)\b/g],
+  ["sustitucion", /\b(cambio|sustitucion|sustituye|sustituido)\b/g],
+  ["pase", /\b(pase|pasa)\b/g],
+  ["parada", /\b(parada|paradon|ataja|detiene)\b/g],
+  ["perdida", /\b(perdida|pierde|perdio|regala)\b/g],
+  ["recuperacion", /\b(recuperacion|recupera|roba|robo|intercepta|intercepcion|quita)\b/g]
+];
+/* «medio centro» es una zona, no un centro: se enmascara antes de
+   buscar acciones para que no cuente como acción de centro. */
+var FRASES_ZONA = ["medio centro", "centro del campo", "centro de la defensa",
+  "centro del area", "defensa centro", "ataque centro", "medio izquierdo",
+  "medio derecho", "medio izquierda", "medio derecha", "banda izquierda",
+  "banda derecha", "en el area", "dentro del area", "frontal del area",
+  "propia area", "area propia", "area rival", "al centro", "por el centro",
+  "en el centro"];
+function buscarAcciones(t){
+  var limpio = t;
+  FRASES_ZONA.forEach(function(f){
+    limpio = limpio.split(f).join(new Array(f.length + 1).join(" "));
+  });
+  var encontradas = [];
+  PATRONES_ACCION.forEach(function(p){
+    var re = new RegExp(p[1].source, "g"), m;
+    while ((m = re.exec(limpio)) !== null)
+      encontradas.push({ tipo: p[0], ini: m.index, fin: m.index + m[0].length });
+  });
+  encontradas.sort(function(a, b){
+    return a.ini - b.ini || (b.fin - b.ini) - (a.fin - a.ini);
+  });
+  var acciones = [], ocupadoHasta = -1;
+  encontradas.forEach(function(a){
+    if (a.ini >= ocupadoHasta){ acciones.push(a); ocupadoHasta = a.fin; }
+  });
+  var ambiguo = null;
+  var reTiro = /\b(tiro|disparo|remate|tira|dispara|remata|chuta)\b/g, m;
+  while ((m = reTiro.exec(limpio)) !== null){
+    var dentro = acciones.some(function(a){ return m.index >= a.ini && m.index < a.fin; });
+    var juntoACorner = acciones.some(function(a){
+      return (a.tipo === "corner" || a.tipo === "falta") &&
+             a.ini > m.index && a.ini - m.index < 14;
+    });
+    if (!dentro && !juntoACorner)
+      ambiguo = "Hay un tiro sin decir si fue a puerta o fuera.";
+  }
+  var reTarjeta = /\btarjeta\b/g;
+  while ((m = reTarjeta.exec(limpio)) !== null){
+    var cubierta = acciones.some(function(a){ return m.index >= a.ini && m.index < a.fin; });
+    if (!cubierta) ambiguo = "Hay una tarjeta sin decir si fue amarilla o roja.";
+  }
+  return { acciones: acciones, ambiguo: ambiguo };
+}
+function segmentosDe(t){
+  var segs = [], ini = 0, re = /[,;]|\s+y\s+/g, m;
+  while ((m = re.exec(t)) !== null){
+    segs.push({ ini: ini, fin: m.index, texto: t.slice(ini, m.index) });
+    ini = m.index + m[0].length;
+  }
+  segs.push({ ini: ini, fin: t.length, texto: t.slice(ini) });
+  return segs;
+}
+function resolverMencion(men, equipo, equipoExplicito, info){
+  if (men.jugadorTxt){
+    if (equipoExplicito && men.equipo !== equipo)
+      return { error: men.jugadorTxt + " no es de " + equipo + "." };
+    return { jugador: men.jugadorTxt, equipo: men.equipo };
+  }
+  var enEquipo = null, otro = null;
+  info.forEach(function(j){
+    if (j.dorsal === men.dorsal){
+      if (j.equipo === equipo) enEquipo = j;
+      else if (!otro) otro = j;
+    }
+  });
+  if (enEquipo) return { jugador: enEquipo.txt, equipo: equipo };
+  if (otro && !equipoExplicito) return { jugador: otro.txt, equipo: otro.equipo };
+  return { error: "El dorsal " + men.dorsal + " no está en la convocatoria de " + equipo + "." };
+}
+function interpretarFrase(frase){
+  var t = normTxt(frase).replace(/\s+/g, " ").trim();
+  if (!t) return { ok: false, motivo: "Escribe una acción, por ejemplo «gol del 13 en Z5»." };
+  var info = jugadoresInfo();
+  var globalEq = extraerEquipo(t);
+  var globalM = extraerMenciones(t, info, globalEq.equipo);
+  var globalZona = extraerZona(t);
+  var periodo = extraerPeriodo(t) || periodoSel;
+  var minutoS = extraerMinuto(t);
+  var busqueda = buscarAcciones(t);
+  var acciones = busqueda.acciones;
+  /* «sale el 7, entra el 14» es un cambio aunque no se diga «cambio» */
+  if (!acciones.some(function(a){ return a.tipo === "sustitucion"; }) &&
+      /\bentra\b/.test(t) && /\b(sale|por)\b/.test(t) &&
+      globalM.menciones.length >= 2){
+    acciones.push({ tipo: "sustitucion", ini: t.indexOf("entra"), fin: t.indexOf("entra") + 5 });
+    acciones.sort(function(a, b){ return a.ini - b.ini; });
+  }
+  if (!acciones.length)
+    return { ok: false, motivo: "No he reconocido ninguna acción en «" + frase + "»." };
+  if (busqueda.ambiguo) return { ok: false, motivo: busqueda.ambiguo };
+  var hayDorsal = globalM.menciones.some(function(x){ return !x.jugadorTxt; });
+  if (globalM.ambiguoNombre && !hayDorsal)
+    return { ok: false, motivo: "Ese nombre puede ser de dos jugadores; di también el dorsal." };
+  var minuto = minutoS !== null ? mmss(minutoS)
+    : (fuente === "cronometro" ? mmss(cronoSegundos()) : $("minuto").value.trim());
+  if (parseMmss(minuto) === null)
+    return { ok: false, motivo: "Minuto de partido no válido: usa MM:SS, por ejemplo 10:00." };
+  if (parseMmss($("saque").value) === null)
+    return { ok: false, motivo: "Saque no válido: usa MM:SS, por ejemplo 02:30." };
+  var tiempoVideo = fuente === "cronometro" ? null
+    : (minutoS !== null ? saqueSegundos() + minutoS
+       : (player.currentSrc ? Math.round(player.currentTime || 0) : null));
+  var segs = segmentosDe(t);
+  var marcadores = [];
+  for (var i = 0; i < acciones.length; i++){
+    var accion = acciones[i], tipo = accion.tipo;
+    var seg = segs.filter(function(s){ return accion.ini >= s.ini && accion.ini < s.fin; })[0] ||
+              { texto: t };
+    var segEq = extraerEquipo(seg.texto);
+    var equipo = segEq.equipo || globalEq.equipo || null;
+    var equipoExplicito = Boolean(equipo);
+    if (!equipo && globalEq.ambiguo)
+      return { ok: false, motivo: "Se mencionan los dos equipos y no sé de quién es la acción." };
+    if (!equipo) equipo = equipoSel;
+    var segM = extraerMenciones(seg.texto, info, equipoExplicito ? equipo : null);
+    var necesarios = REQUIERE_JUGADOR_2[tipo] ? 2 : 1;
+    var menciones = segM.menciones, fuenteMenciones = seg.texto;
+    if (menciones.length < necesarios){
+      menciones = globalM.menciones; fuenteMenciones = t;
+    }
+    var jugador = null, jugador2 = null, detalle = null;
+    if (REQUIERE_JUGADOR_2[tipo]){
+      if (menciones.length < 2)
+        return { ok: false, motivo: tipo === "pase"
+          ? "Para el pase di pasador y receptor, por ejemplo «pase del 8 al 10»."
+          : "Para el cambio di quién sale y quién entra, por ejemplo «sale el 7, entra el 14»." };
+      var men1 = menciones[0], men2 = menciones[1];
+      if (tipo === "sustitucion"){
+        var posSale = fuenteMenciones.indexOf("sale");
+        var posEntra = fuenteMenciones.indexOf("entra");
+        if (posSale >= 0 && posEntra >= 0){
+          var saleMen = null, entraMen = null;
+          menciones.forEach(function(x){
+            if (x.pos > posSale && (!saleMen || x.pos < saleMen.pos)) saleMen = x;
+            if (x.pos > posEntra && (!entraMen || x.pos < entraMen.pos)) entraMen = x;
+          });
+          if (!saleMen || !entraMen || saleMen === entraMen)
+            return { ok: false, motivo: "Para el cambio di quién sale y quién entra, por ejemplo «sale el 7, entra el 14»." };
+          men1 = saleMen; men2 = entraMen;
+        } else if (/\bsustituido\b/.test(fuenteMenciones)){
+          /* «el 7 es sustituido por el 14»: sale el primero */
+        } else if (/\bsustituye\b/.test(fuenteMenciones) || posEntra >= 0){
+          var tmp = men1; men1 = men2; men2 = tmp; /* entra el primero */
+        } else {
+          return { ok: false, motivo: "Para el cambio di quién sale y quién entra, por ejemplo «sale el 7, entra el 14»." };
+        }
+      }
+      var r1 = resolverMencion(men1, equipo, equipoExplicito, info);
+      if (r1.error) return { ok: false, motivo: r1.error };
+      equipo = r1.equipo; jugador = r1.jugador;
+      var r2 = resolverMencion(men2, equipo, true, info);
+      if (r2.error) return { ok: false, motivo: r2.error };
+      jugador2 = r2.jugador;
+      if (jugador === jugador2)
+        return { ok: false, motivo: "El jugador y el segundo jugador no pueden ser el mismo." };
+      if (tipo === "pase")
+        detalle = /\b(fallido|fallida|falla|fallo)\b/.test(t) ? "Fallido" : "Completado";
+    } else {
+      if (menciones.length){
+        var r = resolverMencion(menciones[0], equipo, equipoExplicito, info);
+        if (r.error) return { ok: false, motivo: r.error };
+        equipo = r.equipo; jugador = r.jugador;
+      } else if (equipo === equipoSel) {
+        jugador = jugadorSel || null;
+      }
+      if (REQUIERE_JUGADOR[tipo] && !jugador)
+        return { ok: false, motivo: "No sé qué jugador es; añade el dorsal, por ejemplo «gol del 9»." };
+    }
+    marcadores.push({
+      tipo: tipo, equipo: equipo, jugador: jugador, jugador2: jugador2,
+      zona: extraerZona(seg.texto) || globalZona || zonaSel,
+      periodo: periodo, minuto: minuto, detalle: detalle,
+      nota: tipo === "falta" && /\b(penalti|penalty)\b/.test(t) ? "Penalti" : "",
+      tiempoVideo: tiempoVideo
+    });
+  }
+  return { ok: true, marcadores: marcadores };
+}
+
+/* Tarjeta de confirmación del chat, con deshacer exacto. */
+function feedbackChat(nodos, esError){
+  var caja = $("chatFeedback");
+  caja.textContent = "";
+  caja.classList.toggle("error", Boolean(esError));
+  nodos.forEach(function(n){ caja.appendChild(n); });
+  caja.hidden = false;
+}
+function botonFeedback(texto, clase, alPulsar){
+  var b = document.createElement("button");
+  b.type = "button"; b.className = clase; b.textContent = texto;
+  b.addEventListener("click", alPulsar);
+  return b;
+}
+function feedbackChatError(motivo){
+  var p = document.createElement("div");
+  p.textContent = "⚠️ " + motivo;
+  var acciones = document.createElement("div");
+  acciones.className = "fb-acciones";
+  acciones.appendChild(botonFeedback("Cerrar", "btn", function(){
+    $("chatFeedback").hidden = true;
+  }));
+  feedbackChat([p, acciones], true);
+}
+function feedbackChatInfo(texto){
+  var p = document.createElement("div");
+  p.textContent = texto;
+  feedbackChat([p], false);
+}
+function registrarMarcadoresChat(marcadores, avisos){
+  var idsAntes = {};
+  estado.eventos.forEach(function(e){ idsAntes[e.ID] = 1; });
+  var notaCampo = $("nota").value;
+  for (var i = 0; i < marcadores.length; i++){
+    var mk = marcadores[i];
+    var res = registrarMarcador(mk.tipo, mk.minuto, mk.periodo, mk.equipo, mk.zona,
+      mk.jugador || null, mk.jugador2 || null, mk.detalle || null,
+      mk.nota || (i === 0 ? notaCampo : ""), mk.tiempoVideo, null);
+    if (!res.ok){
+      estado.eventos = estado.eventos.filter(function(e){ return idsAntes[e.ID]; });
+      guardarActual(); refrescarLista(); refrescarTimeline();
+      return { ok: false, motivo: res.mensaje };
+    }
+  }
+  var nuevos = estado.eventos.filter(function(e){ return !idsAntes[e.ID]; });
+  $("nota").value = "";
+  showMsg("");
+  /* El panel sigue al último marcador registrado por chat */
+  var ultimo = marcadores[marcadores.length - 1];
+  equipoSel = ultimo.equipo; periodoSel = ultimo.periodo; zonaSel = ultimo.zona;
+  if (ultimo.jugador) jugadorSel = ultimo.jugador;
+  estado.equipo = equipoSel; estado.periodo = periodoSel; estado.zona = zonaSel;
+  estado.saque_s = saqueSegundos(); guardarActual();
+  refrescarEquipos(); refrescarJugadores(); refrescarZonas();
+  refrescarLista(); refrescarTimeline();
+  var lista = document.createElement("ul");
+  nuevos.forEach(function(ev){
+    var li = document.createElement("li");
+    var tipo = tipoDeEvento(ev);
+    li.textContent = "✅ " + (ETIQUETA_ACCION[tipo] || ev.Evento + " / " + ev.Detalle) +
+      " · " + ev.Equipo +
+      (ev.Jugador ? " · " + ev.Jugador : "") +
+      (ev.Receptor ? " → " + ev.Receptor : "") +
+      (ev.Zona ? " · " + ev.Zona : "") + " · " + ev.Minuto;
+    lista.appendChild(li);
+  });
+  var nodos = [lista];
+  (avisos || []).forEach(function(aviso){
+    var p = document.createElement("div");
+    p.className = "fb-aviso"; p.textContent = aviso;
+    nodos.push(p);
+  });
+  var acciones = document.createElement("div");
+  acciones.className = "fb-acciones";
+  var idsNuevos = nuevos.map(function(e){ return Number(e.ID); });
+  acciones.appendChild(botonFeedback("↩️ Deshacer", "btn", function(){
+    estado.eventos = estado.eventos.filter(function(e){
+      return idsNuevos.indexOf(Number(e.ID)) < 0;
+    });
+    guardarActual(); refrescarLista(); refrescarTimeline();
+    feedbackChatInfo("Deshecho: se ha eliminado lo registrado por chat.");
+  }));
+  acciones.appendChild(botonFeedback("Cerrar", "btn", function(){
+    $("chatFeedback").hidden = true;
+  }));
+  nodos.push(acciones);
+  feedbackChat(nodos, false);
+  return { ok: true };
+}
+
+function enviarChat(){
+  var frase = $("chatInput").value.trim();
+  if (!frase) return;
+  if (editingId !== null){
+    feedbackChatError("Estás editando un marcador. Guarda con la botonera o " +
+                      "cancela la edición antes de registrar por chat.");
+    return;
+  }
+  /* Interpretación separada del registro: hoy la resuelven las reglas
+     locales (interpretarFrase); si más adelante se añade una IA para
+     frases complejas, entrará aquí, solo cuando las reglas no
+     entiendan la frase, y su resultado pasará por la misma validación
+     y la misma tarjeta con deshacer. */
+  var r = interpretarFrase(frase);
+  if (!r.ok){
+    feedbackChatError(r.motivo + " Prueba con algo como «córner del San Miguel, " +
+                      "lo saca el 7» o «falta del 4, amarilla».");
+    return;
+  }
+  var reg = registrarMarcadoresChat(r.marcadores, []);
+  if (reg.ok) $("chatInput").value = "";
+  else feedbackChatError(reg.motivo);
+}
+$("chatSend").addEventListener("click", enviarChat);
+$("chatInput").addEventListener("keydown", function(e){
+  if (e.key === "Enter"){ e.preventDefault(); enviarChat(); }
+});
+
+/* Dictado por voz con la API del navegador, si está disponible. */
+(function prepararDictado(){
+  var Reconocimiento = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var mic = $("chatMic");
+  if (!Reconocimiento){
+    mic.disabled = true;
+    mic.title = "El dictado por voz no está disponible en este navegador";
+    mic.setAttribute("aria-label", mic.title);
+    $("chatHint").textContent +=
+      " El dictado por voz no está disponible en este navegador; escribe la acción.";
+    return;
+  }
+  var rec = new Reconocimiento();
+  rec.lang = "es-ES";
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+  var escuchando = false, enviado = false;
+  mic.addEventListener("click", function(){
+    if (escuchando){ rec.stop(); return; }
+    enviado = false;
+    try { rec.start(); } catch (e) { /* ya estaba en marcha */ }
+  });
+  rec.onstart = function(){
+    escuchando = true;
+    mic.classList.add("escuchando");
+    mic.title = "Escuchando… toca para parar";
+  };
+  rec.onresult = function(e){
+    var texto = "", esFinal = false;
+    for (var i = 0; i < e.results.length; i++){
+      texto += e.results[i][0].transcript;
+      if (e.results[i].isFinal) esFinal = true;
+    }
+    $("chatInput").value = texto.trim();
+    if (esFinal && texto.trim() && !enviado){
+      enviado = true;
+      enviarChat();
+    }
+  };
+  rec.onerror = function(e){
+    if (e.error === "not-allowed" || e.error === "service-not-allowed")
+      feedbackChatError("El navegador no tiene permiso para usar el micrófono.");
+    else if (e.error === "no-speech")
+      feedbackChatError("No se ha oído nada; prueba otra vez o escribe la acción.");
+    else if (e.error !== "aborted")
+      feedbackChatError("El dictado por voz ha fallado; escribe la acción.");
+  };
+  rec.onend = function(){
+    escuchando = false;
+    mic.classList.remove("escuchando");
+    mic.title = "Dictar por voz";
+  };
+})();
 
 function irAMarcador(ev){
   if (typeof ev.Tiempo_video_s !== "number") return;
