@@ -1493,16 +1493,19 @@ function cancelarEdicion(){
 }
 $("cancelEdit").addEventListener("click", cancelarEdicion);
 
-/* ---------- Registro por chat (reglas locales en español) ----------
+/* ---------- Registro por chat (reglas + IA integrada de Chrome) ----------
    El chat vive justo debajo de «Registrar acción», encima de la botonera,
-   que sigue intacta. Traduce la frase con reglas en español (gratis, al
+   que sigue intacta. Primero traducen las reglas en español (gratis, al
    instante, sin internet) contra los 14 tipos, las convocatorias del
    partido y las zonas Z1-Z9; lo no mencionado usa la selección actual
-   del panel y el minuto actual, igual que los botones. Si la frase no
-   se entiende o es ambigua no se registra nada a ciegas: aviso claro
-   con un ejemplo válido. La interpretación (interpretarFrase) va
-   separada del registro para poder enchufar más adelante una IA para
-   frases complejas sin tocar el resto. */
+   del panel y el minuto actual, igual que los botones. Solo si las
+   reglas no reconocen la acción o hay ambigüedad real se intenta la IA
+   integrada de Chrome (Prompt API / Gemini Nano en el dispositivo, sin
+   llave ni servidor); si no está disponible, tarda demasiado o devuelve
+   algo inválido, se muestra el aviso de siempre y no se registra nada
+   a ciegas. Todo lo que la IA devuelva se valida en código contra las
+   listas cerradas del partido antes de registrar por el mismo camino
+   que botones y reglas. */
 function normTxt(s){
   return String(s == null ? "" : s).toLowerCase()
     .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -1755,11 +1758,13 @@ function interpretarFrase(frase){
     acciones.sort(function(a, b){ return a.ini - b.ini; });
   }
   if (!acciones.length)
-    return { ok: false, motivo: "No he reconocido ninguna acción en «" + frase + "»." };
-  if (busqueda.ambiguo) return { ok: false, motivo: busqueda.ambiguo };
+    return { ok: false, ia: true,
+             motivo: "No he reconocido ninguna acción en «" + frase + "»." };
+  if (busqueda.ambiguo) return { ok: false, ia: true, motivo: busqueda.ambiguo };
   var hayDorsal = globalM.menciones.some(function(x){ return !x.jugadorTxt; });
   if (globalM.ambiguoNombre && !hayDorsal)
-    return { ok: false, motivo: "Ese nombre puede ser de dos jugadores; di también el dorsal." };
+    return { ok: false, ia: true,
+             motivo: "Ese nombre puede ser de dos jugadores; di también el dorsal." };
   var minuto = minutoS !== null ? mmss(minutoS)
     : (fuente === "cronometro" ? mmss(cronoSegundos()) : $("minuto").value.trim());
   if (parseMmss(minuto) === null)
@@ -1779,7 +1784,8 @@ function interpretarFrase(frase){
     var equipo = segEq.equipo || globalEq.equipo || null;
     var equipoExplicito = Boolean(equipo);
     if (!equipo && globalEq.ambiguo)
-      return { ok: false, motivo: "Se mencionan los dos equipos y no sé de quién es la acción." };
+      return { ok: false, ia: true,
+               motivo: "Se mencionan los dos equipos y no sé de quién es la acción." };
     if (!equipo) equipo = equipoSel;
     var segM = extraerMenciones(seg.texto, info, equipoExplicito ? equipo : null);
     var necesarios = REQUIERE_JUGADOR_2[tipo] ? 2 : 1;
@@ -1936,28 +1942,322 @@ function registrarMarcadoresChat(marcadores, avisos){
   return { ok: true };
 }
 
+/* ---------- IA integrada de Chrome (Prompt API) como refuerzo ----------
+   Solo se consulta cuando las reglas no entienden la frase. Sin llave,
+   sin servidor y sin red: el modelo (Gemini Nano) corre en el equipo.
+   Si el navegador no lo trae, el equipo no da el mínimo, tarda
+   demasiado o la respuesta no valida, se cae al aviso de las reglas. */
+var ETIQUETAS_IA = {
+  gol: "gol", tiro_puerta: "tiro a puerta", tiro_fuera: "tiro fuera",
+  corner: "córner", falta: "falta cometida", amarilla: "tarjeta amarilla",
+  roja: "tarjeta roja", fuera_juego: "fuera de juego",
+  sustitucion: "sustitución (dorsal = sale, dorsal2 = entra)",
+  parada: "parada del portero", perdida: "pérdida de balón",
+  recuperacion: "recuperación de balón",
+  pase: "pase (dorsal = pasador, dorsal2 = receptor)",
+  centro: "centro al área"
+};
+function contextoIA(){
+  var dp = estado.dp;
+  var minuto = fuente === "cronometro" ? mmss(cronoSegundos())
+    : $("minuto").value.trim();
+  function plantilla(eq){
+    var conv = convocatoriaTxt(eq);
+    return conv.xi.concat(conv.suplentes).join(", ");
+  }
+  return [
+    "Eres el traductor de frases de un registro manual de acciones de un",
+    "partido de fútbol. Conviertes la frase del usuario en marcadores",
+    "estructurados. No inventes nada: si la frase no describe con",
+    "claridad una acción de la lista, o es ambigua (un tiro sin decir si",
+    "fue a puerta o fuera, una tarjeta sin color), devuelve",
+    "{\"marcadores\":[]}.",
+    "",
+    "Acciones válidas (usa la clave exacta):",
+    Object.keys(TIPOS).map(function(t){
+      return "- " + t + ": " + ETIQUETAS_IA[t];
+    }).join("\n"),
+    "",
+    "Equipos del partido (usa el nombre exacto):",
+    "- Local: " + dp.eq_local,
+    "- Visitante: " + dp.eq_visitante,
+    "Plantilla de " + dp.eq_local + ": " + plantilla(dp.eq_local),
+    "Plantilla de " + dp.eq_visitante + ": " + plantilla(dp.eq_visitante),
+    "",
+    "Zonas del campo (código y descripción):",
+    "- Z1: defensa izquierda · Z2: defensa centro (área propia) ·",
+    "  Z3: defensa derecha",
+    "- Z4: medio izquierdo (banda izquierda) · Z5: medio centro ·",
+    "  Z6: medio derecho (banda derecha)",
+    "- Z7: ataque izquierdo · Z8: ataque centro (frontal y área rival) ·",
+    "  Z9: ataque derecho",
+    "En el campo «zona» pon solo el código (Z1 a Z9) o null.",
+    "",
+    "Contexto actual: periodo " + periodoSel + ", minuto " + minuto + ".",
+    "Selección actual del panel: equipo " + equipoSel +
+      ", jugador " + (jugadorSel || "ninguno") + ", zona " + zonaSel + ".",
+    "",
+    "Reglas de salida:",
+    "- Responde solo con JSON: {\"marcadores\":[{\"accion\":...,",
+    "  \"equipo\":...,\"dorsal\":...,\"dorsal2\":...,\"zona\":...,",
+    "  \"periodo\":...,\"detalle\":...}]}",
+    "- «equipo»: nombre exacto de uno de los dos equipos. Si la frase no",
+    "  dice de quién es la acción, usa el equipo seleccionado: " + equipoSel + ".",
+    "  Ojo: «gol al X» es gol del rival de X, no de X.",
+    "- «dorsal»: número del jugador solo si la frase lo dice o nombra a",
+    "  un jugador de la plantilla sin ambigüedad; si no, null. Nunca",
+    "  pongas un dorsal que no esté en la plantilla de ese equipo.",
+    "- «dorsal2»: solo en sustitucion (quién entra) y pase (receptor);",
+    "  en el resto, null.",
+    "- «zona»: código Z1-Z9 solo si la frase la dice o la describe",
+    "  (banda izquierda, frontal del área…); si no, null.",
+    "- «periodo»: \"1ª Parte\" o \"2ª Parte\" solo si la frase lo dice;",
+    "  si no, null.",
+    "- «detalle»: \"Fallido\" o \"Completado\" solo en pase; \"Penalti\"",
+    "  solo si la falta es penalti; en el resto, null.",
+    "- Si la frase trae varias acciones («falta del 4 y amarilla»),",
+    "  devuelve un marcador por acción, en orden."
+  ].join("\n");
+}
+function esquemaIA(){
+  return {
+    type: "object",
+    properties: {
+      marcadores: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            accion: { type: "string", enum: Object.keys(TIPOS) },
+            equipo: { type: "string",
+                      enum: [estado.dp.eq_local, estado.dp.eq_visitante] },
+            dorsal: { type: ["integer", "null"] },
+            dorsal2: { type: ["integer", "null"] },
+            zona: { type: ["string", "null"],
+                    enum: ["Z1","Z2","Z3","Z4","Z5","Z6","Z7","Z8","Z9", null] },
+            periodo: { type: ["string", "null"],
+                       enum: ["1ª Parte", "2ª Parte", null] },
+            detalle: { type: ["string", "null"],
+                       enum: ["Completado", "Fallido", "Penalti", null] }
+          },
+          required: ["accion", "equipo", "dorsal", "dorsal2", "zona",
+                     "periodo", "detalle"]
+        }
+      }
+    },
+    required: ["marcadores"]
+  };
+}
+/* Valida en código todo lo que devuelva la IA contra las listas
+   cerradas del partido. Descarta marcadores inválidos; lo no
+   especificado (null) usa la selección actual del panel, igual que
+   las reglas. Devuelve la lista de marcadores o null si no queda
+   ninguno válido. */
+function validarRespuestaIA(datos, frase){
+  var lista = null;
+  if (typeof datos === "string"){
+    var texto = datos.trim().replace(/^```(?:json)?\s*/i, "")
+                     .replace(/\s*```$/, "");
+    try { datos = JSON.parse(texto); } catch (e) { return null; }
+  }
+  if (Array.isArray(datos)) lista = datos;
+  else if (datos && Array.isArray(datos.marcadores)) lista = datos.marcadores;
+  if (!lista || !lista.length) return null;
+  var info = jugadoresInfo();
+  var minutoS = extraerMinuto(normTxt(frase || ""));
+  var minuto = minutoS !== null ? mmss(minutoS)
+    : (fuente === "cronometro" ? mmss(cronoSegundos()) : $("minuto").value.trim());
+  if (parseMmss(minuto) === null || parseMmss($("saque").value) === null)
+    return null;
+  var tiempoVideo = fuente === "cronometro" ? null
+    : (minutoS !== null ? saqueSegundos() + minutoS
+       : (player.currentSrc ? Math.round(player.currentTime || 0) : null));
+  function jugadorDe(equipo, dorsal){
+    var encontrado = null;
+    info.forEach(function(j){
+      if (j.equipo === equipo && j.dorsal === dorsal) encontrado = j.txt;
+    });
+    return encontrado;
+  }
+  var marcadores = [];
+  lista.slice(0, 4).forEach(function(m){
+    if (!m || typeof m !== "object") return;
+    var tipo = m.accion;
+    if (!TIPOS[tipo]) return;
+    var equipo = m.equipo;
+    if (equipo === "local") equipo = estado.dp.eq_local;
+    if (equipo === "visitante") equipo = estado.dp.eq_visitante;
+    if (equipo == null || equipo === "") equipo = equipoSel;
+    if (equipo !== estado.dp.eq_local && equipo !== estado.dp.eq_visitante)
+      return;
+    var periodo = m.periodo;
+    if (periodo == null || periodo === "") periodo = periodoSel;
+    else if (periodo === 1 || periodo === "1" || periodo === "1ª Parte" ||
+             periodo === "primera parte") periodo = "1ª Parte";
+    else if (periodo === 2 || periodo === "2" || periodo === "2ª Parte" ||
+             periodo === "segunda parte") periodo = "2ª Parte";
+    if (periodo !== "1ª Parte" && periodo !== "2ª Parte") return;
+    var zona = m.zona;
+    if (zona == null || zona === "") zona = zonaSel;
+    else if (typeof zona === "string" && ZONA_POR_CODIGO[zona.toUpperCase()])
+      zona = ZONA_POR_CODIGO[zona.toUpperCase()];
+    else if (!ZONAS_VALIDAS[zona]) return;
+    function dorsalValido(valor){
+      if (valor == null || valor === "") return { jugador: null };
+      var d = Number(valor);
+      if (!Number.isInteger(d) || d < 1 || d > 99) return { error: true };
+      var jugador = jugadorDe(equipo, d);
+      return jugador ? { jugador: jugador } : { error: true };
+    }
+    var r1 = dorsalValido(m.dorsal);
+    if (r1.error) return;
+    var jugador = r1.jugador;
+    if (!jugador && equipo === equipoSel) jugador = jugadorSel || null;
+    if (REQUIERE_JUGADOR[tipo] && !jugador) return;
+    var jugador2 = null, detalle = null;
+    if (REQUIERE_JUGADOR_2[tipo]){
+      var r2 = dorsalValido(m.dorsal2);
+      if (r2.error || !r2.jugador) return;
+      jugador2 = r2.jugador;
+      if (!jugador || jugador === jugador2) return;
+      if (tipo === "pase")
+        detalle = m.detalle === "Fallido" ? "Fallido" : "Completado";
+    }
+    marcadores.push({
+      tipo: tipo, equipo: equipo, jugador: jugador, jugador2: jugador2,
+      zona: zona, periodo: periodo, minuto: minuto, detalle: detalle,
+      nota: tipo === "falta" && m.detalle === "Penalti" ? "Penalti" : "",
+      tiempoVideo: tiempoVideo
+    });
+  });
+  return marcadores.length ? marcadores : null;
+}
+/* Consulta la IA integrada. Devuelve marcadores validados o null si no
+   está disponible, tarda demasiado o la respuesta no valida. Nunca
+   lanza: cualquier fallo cae al aviso de las reglas. */
+function consultarIAChrome(frase){
+  if (typeof LanguageModel === "undefined" || !LanguageModel ||
+      typeof LanguageModel.availability !== "function" ||
+      typeof LanguageModel.create !== "function")
+    return Promise.resolve(null);
+  var opcionesIdioma = {
+    expectedInputs: [{ type: "text", languages: ["es"] }],
+    expectedOutputs: [{ type: "text", languages: ["es"] }]
+  };
+  function disponibilidad(opciones){
+    return Promise.resolve()
+      .then(function(){ return LanguageModel.availability(opciones); })
+      .catch(function(){ return "unavailable"; });
+  }
+  return disponibilidad(opcionesIdioma).then(function(estadoModelo){
+    var opciones = opcionesIdioma;
+    if (estadoModelo === "unavailable" || estadoModelo === "no"){
+      /* Algunos Chrome rechazan declarar español aunque el modelo
+         entienda la frase: se reintenta sin declarar idioma. */
+      return disponibilidad(undefined).then(function(sinIdioma){
+        if (sinIdioma === "unavailable" || sinIdioma === "no") return null;
+        return intentar(sinIdioma, {});
+      });
+    }
+    return intentar(estadoModelo, opciones);
+  }).catch(function(){ return null; });
+
+  function intentar(estadoModelo, opciones){
+    var listo = estadoModelo === "available" || estadoModelo === "readily";
+    var descargable = estadoModelo === "downloadable" ||
+                      estadoModelo === "downloading" ||
+                      estadoModelo === "after-download";
+    if (!listo && !descargable) return Promise.resolve(null);
+    feedbackChatInfo(descargable
+      ? "Preparando la IA de Chrome… la primera vez se descarga el modelo en tu equipo."
+      : "Consultando la IA de Chrome…");
+    var limiteMs = descargable ? 30000 : 15000;
+    var controlador = typeof AbortController !== "undefined"
+      ? new AbortController() : null;
+    var sesion = null, temporizador = null;
+    var trabajo = Promise.resolve()
+      .then(function(){
+        var opcionesCrear = {
+          initialPrompts: [{ role: "system", content: contextoIA() }]
+        };
+        Object.keys(opciones).forEach(function(k){
+          opcionesCrear[k] = opciones[k];
+        });
+        if (controlador) opcionesCrear.signal = controlador.signal;
+        opcionesCrear.monitor = function(m){
+          m.addEventListener("downloadprogress", function(){});
+        };
+        return LanguageModel.create(opcionesCrear);
+      })
+      .then(function(s){
+        sesion = s;
+        var opcionesPrompt = { responseConstraint: esquemaIA() };
+        if (controlador) opcionesPrompt.signal = controlador.signal;
+        /* Método de la Prompt API de Chrome, no el diálogo del navegador. */
+        var preguntar = sesion["prompt"].bind(sesion);
+        return Promise.resolve(preguntar(
+          "Frase: «" + frase + "»", opcionesPrompt))
+          .catch(function(){
+            /* Chrome antiguo sin salida estructurada: el sistema ya
+               pide solo JSON y la validación descarta lo demás. */
+            return preguntar("Frase: «" + frase + "»");
+          });
+      })
+      .then(function(respuesta){ return validarRespuestaIA(respuesta, frase); });
+    var limite = new Promise(function(resolve){
+      temporizador = setTimeout(function(){
+        if (controlador) { try { controlador.abort(); } catch (e) {} }
+        resolve(null);
+      }, limiteMs);
+    });
+    return Promise.race([trabajo, limite])
+      .catch(function(){ return null; })
+      .then(function(marcadores){
+        clearTimeout(temporizador);
+        if (sesion && typeof sesion.destroy === "function"){
+          try { sesion.destroy(); } catch (e) {}
+        }
+        return marcadores;
+      });
+  }
+}
+
+var chatOcupado = false;
 function enviarChat(){
   var frase = $("chatInput").value.trim();
-  if (!frase) return;
+  if (!frase || chatOcupado) return;
   if (editingId !== null){
     feedbackChatError("Estás editando un marcador. Guarda con la botonera o " +
                       "cancela la edición antes de registrar por chat.");
     return;
   }
-  /* Interpretación separada del registro: hoy la resuelven las reglas
-     locales (interpretarFrase); si más adelante se añade una IA para
-     frases complejas, entrará aquí, solo cuando las reglas no
-     entiendan la frase, y su resultado pasará por la misma validación
-     y la misma tarjeta con deshacer. */
+  /* Primero las reglas, instantáneas. Solo si no entienden la acción o
+     hay ambigüedad real se intenta la IA integrada de Chrome; su
+     resultado pasa por la misma validación y la misma tarjeta con
+     deshacer. Si la IA no está o no valida, aviso de siempre y la
+     frase se queda en el campo. */
   var r = interpretarFrase(frase);
-  if (!r.ok){
-    feedbackChatError(r.motivo + " Prueba con algo como «córner del San Miguel, " +
-                      "lo saca el 7» o «falta del 4, amarilla».");
+  if (r.ok){
+    var reg = registrarMarcadoresChat(r.marcadores, []);
+    if (reg.ok) $("chatInput").value = "";
+    else feedbackChatError(reg.motivo);
     return;
   }
-  var reg = registrarMarcadoresChat(r.marcadores, []);
-  if (reg.ok) $("chatInput").value = "";
-  else feedbackChatError(reg.motivo);
+  var aviso = r.motivo + " Prueba con algo como «córner del San Miguel, " +
+              "lo saca el 7» o «falta del 4, amarilla».";
+  if (!r.ia){ feedbackChatError(aviso); return; }
+  chatOcupado = true;
+  $("chatSend").disabled = true;
+  consultarIAChrome(frase).then(function(marcadores){
+    chatOcupado = false;
+    $("chatSend").disabled = false;
+    if (!marcadores){ feedbackChatError(aviso); return; }
+    var regIA = registrarMarcadoresChat(marcadores,
+                                        ["Registrado con la IA de Chrome."]);
+    if (regIA.ok){
+      if ($("chatInput").value.trim() === frase) $("chatInput").value = "";
+    } else feedbackChatError(regIA.motivo);
+  });
 }
 $("chatSend").addEventListener("click", enviarChat);
 $("chatInput").addEventListener("keydown", function(e){
