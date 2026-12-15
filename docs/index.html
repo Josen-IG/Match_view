@@ -2169,8 +2169,8 @@ function consultarIAChrome(frase){
                       estadoModelo === "after-download";
     if (!listo && !descargable) return Promise.resolve(null);
     feedbackChatInfo(descargable
-      ? "Preparando la IA de Chrome… la primera vez se descarga el modelo en tu equipo."
-      : "Consultando la IA de Chrome…");
+      ? "Preparando Match View IA… la primera vez se descarga el modelo en tu equipo."
+      : "Consultando a Match View IA…");
     var limiteMs = descargable ? 30000 : 15000;
     var controlador = typeof AbortController !== "undefined"
       ? new AbortController() : null;
@@ -2253,7 +2253,7 @@ function enviarChat(){
     $("chatSend").disabled = false;
     if (!marcadores){ feedbackChatError(aviso); return; }
     var regIA = registrarMarcadoresChat(marcadores,
-                                        ["Registrado con la IA de Chrome."]);
+                                        ["Registrado con Match View IA."]);
     if (regIA.ok){
       if ($("chatInput").value.trim() === frase) $("chatInput").value = "";
     } else feedbackChatError(regIA.motivo);
